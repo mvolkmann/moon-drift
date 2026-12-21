@@ -1,5 +1,6 @@
 /**
- * <rg-win> tests: par verdicts and the restart-request event.
+ * <rg-win> tests: par verdicts, the action events, and the default-action
+ * focus that makes the Return key activate "Next puzzle".
  *
  * The component module must be imported for its side effect (registration);
  * `RgWin` itself is only used as a type here, so a type-only import would
@@ -92,6 +93,23 @@ describe('rg-win', () => {
     expect(buttons[1].hasAttribute('hidden')).toBe(false);
     buttons[1].click();
     expect(requests).toEqual([{ requested: true }]);
+  });
+
+  it('focuses the Next puzzle button as the default action', async () => {
+    const el = await mountedWin(2, 2);
+    el.focusDefaultAction();
+    const buttons = el.shadowRoot!.querySelectorAll('button');
+    // The Return key activates whatever is focused: Next puzzle by default.
+    // (Focus lives in the shadow tree; document.activeElement retargets to
+    // the host, so check the shadow root's own activeElement.)
+    expect(el.shadowRoot!.activeElement).toBe(buttons[1]);
+  });
+
+  it('falls back to Play again when the journey is complete', async () => {
+    const el = await mountedWin(2, 2, true);
+    el.focusDefaultAction();
+    const buttons = el.shadowRoot!.querySelectorAll('button');
+    expect(el.shadowRoot!.activeElement).toBe(buttons[0]);
   });
 
   it('hides the completion note while the journey is in progress', async () => {

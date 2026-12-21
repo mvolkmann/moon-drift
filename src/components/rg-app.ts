@@ -35,6 +35,7 @@ import { snapshotBoard } from './rg-board';
 import type { RgBoard } from './rg-board';
 import './rg-hud';
 import './rg-win';
+import type { RgWin } from './rg-win';
 
 interface HudActionDetail {
   action: 'undo' | 'redo' | 'restart' | 'hint';
@@ -66,6 +67,7 @@ export class RgApp extends Wrec {
   declare hintRoverId: number;
   declare hintDirection: string;
   declare pickerHost: HTMLElement;
+  declare winHost: HTMLElement;
   declare importButton: HTMLElement;
   declare importInput: HTMLElement;
   declare importStatus: HTMLElement;
@@ -85,6 +87,7 @@ export class RgApp extends Wrec {
     hintRoverId: { type: Number, value: -1 },
     hintDirection: { type: String, value: '' },
     pickerHost: { type: HTMLElement },
+    winHost: { type: HTMLElement },
     importButton: { type: HTMLElement },
     // wrec's ref requires the declared type to be HTMLElement, so the file
     // input is cast at the point of use.
@@ -218,6 +221,7 @@ export class RgApp extends Wrec {
         hint-direction="this.hintDirection"
       ></rg-board>
       <rg-win
+        ref="winHost"
         moves="this.moveCount"
         par="this.par"
         journey-complete="this.journeyComplete"
@@ -228,7 +232,8 @@ export class RgApp extends Wrec {
         destination. Rovers slide until another rover blocks them. An
         unblocked slide jets off the grid. Park the red goal rover on the
         red airlock at the center. Keys: arrows move · Tab cycles rovers ·
-        Z undo · Y redo · H hint · R restart.
+        Z undo · Y redo · H hint · R restart · Enter takes the win dialog's
+        default action.
       </p>
     </div>
   `;
@@ -250,9 +255,22 @@ export class RgApp extends Wrec {
     this.startBeginnerPuzzle();
   }
 
-  propertyChangedCallback(name: string): void {
+  propertyChangedCallback(
+    name: string,
+    _oldValue: unknown,
+    newValue: unknown,
+  ): void {
     if (name === 'puzzleId' && this.isReady) {
       this.initPuzzle(this.puzzleId);
+    }
+    if (name === 'isWon' && newValue === true && this.isReady) {
+      // The overlay's `hidden` binding flushes after this callback when the
+      // change arrived inside a batch, so focus the dialog's default button
+      // one microtask later — by then the overlay is visible and its
+      // buttons focusable, and the Return key activates it natively.
+      queueMicrotask(() => {
+        (this.winHost as RgWin | null)?.focusDefaultAction();
+      });
     }
   }
 

@@ -10,6 +10,11 @@
  * Template note: wrec text bindings require the whole element text to be a
  * single `this.`-prefixed expression, and wrec's template matcher needs the
  * closing tag directly after the content (no line break before `>`).
+ *
+ * `focusDefaultAction` gives the dialog a keyboard default: the app calls it
+ * when the overlay opens, so the Return key activates "Next puzzle" (native
+ * focused-button behavior), falling back to "Play again" once the journey is
+ * complete and the button is hidden.
  */
 
 import { css, html, Wrec } from 'wrec';
@@ -24,6 +29,24 @@ export class RgWin extends Wrec {
     par: { type: Number, value: -1 },
     journeyComplete: { type: Boolean },
   };
+
+  /**
+   * Focus the dialog's default action button: "Next puzzle" while the
+   * journey has boards left, "Play again" once it is complete (that button
+   * is hidden then). The Return key then activates it natively.
+   */
+  focusDefaultAction(): void {
+    const buttons = this.shadowRoot?.querySelectorAll('button');
+    if (buttons === undefined || buttons.length === 0) {
+      return;
+    }
+    const next = buttons[1] as HTMLButtonElement | undefined;
+    const target =
+      next !== undefined && !next.hasAttribute('hidden')
+        ? next
+        : (buttons[0] as HTMLButtonElement);
+    target.focus();
+  }
 
   static css = css`
     .overlay {

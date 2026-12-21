@@ -412,6 +412,7 @@ run. **Depends on:** M2–M6.
 | 2026-12-21 | Bugfix    | **Photo import "no transcription" on reasoning-heavy photos** — the reasoning model can spend the whole 1024-token cap thinking (finish_reason=length, empty content); the cap rose to 8192 and token exhaustion now reports as its own message (see photo-import note) |
 | 2026-12-21 | Bugfix    | **Rover sprites not vertically centered in their cells** — the support art's geometry bbox sat at 2..56 of the 64-unit viewBox (center 29 vs 32) while the flagship's was centered; shifted the support art down 3 units, verified in-browser (see centering note) |
 | 2026-12-21 | Feature   | **GitHub Pages deploy script** — `pnpm deploy:pages` typechecks, builds with the project-page base path, and force-pushes an orphan `gh-pages` branch holding `dist/` + `.nojekyll` from a temp clone; `DRY_RUN=1` stages without pushing (see deploy note) |
+| 2026-12-21 | Feature   | **Win dialog default action on Return** — opening the overlay focuses "Next puzzle" ("Play again" once the journey is complete), so the Return key activates it natively; verified in-browser (see win-dialog note) |
 
 ### Execution note (resolved 2026-12-20)
 
@@ -1233,6 +1234,18 @@ Pages at the branch (409 when already enabled is ignored). `DRY_RUN=1`
 builds and stages without pushing. Note: the oMLX vision proxy is
 dev-server-only, so the deployed site's photo import degrades to its
 readable error instead of transcribing.
+
+### Design change note (2026-12-21): win dialog Return-key default
+
+User request: the "Next puzzle" button in the "Airlock reached" dialog
+should be the default activated by the Return key. Implemented as native
+focused-button behavior: `RgWin.focusDefaultAction()` focuses "Next puzzle"
+(or "Play again" when the journey is complete and the button is hidden), and
+`rg-app` calls it from `propertyChangedCallback` when `isWon` turns true —
+deferred one microtask because the overlay's `hidden` binding flushes after
+the callback when the change arrives inside a `batchSet`. Verified in a real
+browser: dialog open → shadow-root activeElement is the Next puzzle button;
+pressing Enter deals the next puzzle.
 
 ### Deviations from the original plan
 
