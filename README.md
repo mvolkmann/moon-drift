@@ -26,18 +26,25 @@ pnpm build      # outputs to dist/
 pnpm preview
 ```
 
+## Deploy
+
+To deploy to GitHub pages, authenticate by entering `gh auth login`.
+Then enter `npm run deploy`.
+
+For me, the game is deployed to https://mvolkmann.github.io/moon-drift.
+
 ### Controls
 
-| Input | Action |
-|---|---|
-| Click / tap a rover | Select it — legal destination pads appear |
+| Input                                               | Action                                                  |
+|-----------------------------------------------------|---------------------------------------------------------|
+| Click / tap a rover                                 | Select it — legal destination pads appear               |
 | Click a pad, or **drag a rover** toward a direction | Slide it (the rover follows your cursor while dragging) |
-| Arrow keys | Move the selected rover |
-| Tab / Shift-Tab | Cycle rover selection |
-| Z / Y, Cmd/Ctrl-Z | Undo · redo |
-| H | Hint (solver-computed next move) |
-| R | Restart the puzzle |
-| Esc | Clear selection |
+| Arrow keys                                          | Move the selected rover                                 |
+| Tab / Shift-Tab                                     | Cycle rover selection                                   |
+| Z / Y, Cmd/Ctrl-Z                                   | Undo · redo                                             |
+| H                                                   | Hint (solver-computed next move)                        |
+| R                                                   | Restart the puzzle                                      |
+| Esc                                                 | Clear selection                                         |
 
 Finish a puzzle and the victory overlay offers **Play Again** (chase a
 better time on the same board) or **Next Puzzle** (advance the built-in
@@ -80,14 +87,14 @@ collection.
 
 ## Tooling
 
-| Command | What it does |
-|---|---|
-| `pnpm dev` | Dev server |
-| `pnpm build` / `pnpm preview` | Production build / serve the build |
-| `pnpm test` | Run the test suite (`pnpm test:watch` for watch mode) |
-| `pnpm lint` / `pnpm typecheck` / `pnpm format` | ESLint / tsc / Prettier |
-| `pnpm solve <puzzleId>` | Print the optimal solution and replay it |
-| `pnpm generate --seed N --tier T` | Generate solver-verified puzzles to stdout or files |
+| Command                                        | What it does                                          |
+|------------------------------------------------|-------------------------------------------------------|
+| `pnpm dev`                                     | Dev server                                            |
+| `pnpm build` / `pnpm preview`                  | Production build / serve the build                    |
+| `pnpm test`                                    | Run the test suite (`pnpm test:watch` for watch mode) |
+| `pnpm lint` / `pnpm typecheck` / `pnpm format` | ESLint / tsc / Prettier                               |
+| `pnpm solve <puzzleId>`                        | Print the optimal solution and replay it              |
+| `pnpm generate --seed N --tier T`              | Generate solver-verified puzzles to stdout or files   |
 
 Example:
 
