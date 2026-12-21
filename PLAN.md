@@ -410,6 +410,8 @@ run. **Depends on:** M2–M6.
 | 2026-12-21 | Feature   | **In-game photo import** — an "Import photo…" button transcribes a board photo through the local oMLX vision server (Vite dev-server proxy injects the API key server-side), validates + solves the transcription, and plays it; the vision pass also corrected the committed `lunar-23` layout — yellow at (4,3), par 6 (see photo-import note) |
 | 2026-12-21 | Bugfix    | **Photo import 400 on HEIC uploads** — the vision server answered 400 "Could not process image" for raw uploads it cannot decode (iPhone HEIC); photos are now re-encoded client-side (browser decode → canvas JPEG, longest side capped at 2048) before upload (see photo-import note) |
 | 2026-12-21 | Bugfix    | **Photo import "no transcription" on reasoning-heavy photos** — the reasoning model can spend the whole 1024-token cap thinking (finish_reason=length, empty content); the cap rose to 8192 and token exhaustion now reports as its own message (see photo-import note) |
+| 2026-12-21 | Bugfix    | **Rover sprites not vertically centered in their cells** — the support art's geometry bbox sat at 2..56 of the 64-unit viewBox (center 29 vs 32) while the flagship's was centered; shifted the support art down 3 units, verified in-browser (see centering note) |
+| 2026-12-21 | Feature   | **GitHub Pages deploy script** — `pnpm deploy:pages` typechecks, builds with the project-page base path, and force-pushes an orphan `gh-pages` branch holding `dist/` + `.nojekyll` from a temp clone; `DRY_RUN=1` stages without pushing (see deploy note) |
 
 ### Execution note (resolved 2026-12-20)
 
@@ -1207,6 +1209,31 @@ puzzle to be loaded."*
   `finish_reason=length` reports "ran out of tokens" instead of a generic
   miss. End-to-end re-verified against the card photo.
 
+### Design change note (2026-12-21): rover sprite centering
+
+User report: "The rovers aren't vertically centered in their squares."
+Measured in a real browser (in-app browser, `getBBox` + rects): the rover
+host boxes align with the SVG cells exactly — the offset was in the sprite
+geometry: the support art's bbox spanned 2..56 of the 64-unit viewBox
+(center 29 vs 32) while the flagship's was already centered at 32. Shifted
+every support-art y-coordinate down by 3 (beacon cy 8, antenna 9..17, body
+y 17, treads y 48, eye/pupil cy 32) so its bbox is 5..59, center 32.
+Re-measured: every rover's art center within ~0.02px of the cell center.
+
+### Design change note (2026-12-21): GitHub Pages deploy
+
+`pnpm deploy:pages` (`tools/deploy-pages.ts`): derives owner/repo from the
+origin remote and builds with base path `/<repo>/` (`PAGES_BASE`
+overrides), then clones the repo into a temp dir and stages an orphan
+`gh-pages` branch there — `read-tree --empty` + `clean -fd` empty the
+index/worktree first (`git rm` refuses on an unborn branch), `dist/` plus
+`.nojekyll` are copied in and committed under a synthetic identity — and
+force-pushes it. If the `gh` CLI is available it also best-effort points
+Pages at the branch (409 when already enabled is ignored). `DRY_RUN=1`
+builds and stages without pushing. Note: the oMLX vision proxy is
+dev-server-only, so the deployed site's photo import degrades to its
+readable error instead of transcribing.
+
 ### Deviations from the original plan
 
 - **wrec deferred to M4.** Its exact API could not be verified (registry
@@ -1287,7 +1314,8 @@ lunar-lockout/
     ├── generate.test.ts  # arg parsing + report formatting suites
     ├── import.ts         # `pnpm puzzle:import` CLI: validate + solve + write + register
     ├── import.test.ts    # arg parsing + collection registration suites
-    └── verify-photo-import.ts # live check: app import path vs dev proxy + oMLX
+    ├── verify-photo-import.ts # live check: app import path vs dev proxy + oMLX
+    └── deploy-pages.ts     # `pnpm deploy:pages`: build + orphan gh-pages push
 ```
 
 *Maintainers: update this table and the relevant milestone section as
