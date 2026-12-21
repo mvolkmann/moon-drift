@@ -47,10 +47,10 @@ export const COLOR_TO_ROVER_ID: Readonly<Record<string, number>> = {
 const SYSTEM_PROMPT = [
   'You transcribe photos of a 5x5 sliding-puzzle board into structured data.',
   '',
-  'The board is a 5x5 grid. The centre cell (x=2, y=2) is the airlock: it',
-  'holds no token. Every coloured token on the grid is a rover; its colour is',
-  'one of red, orange, green, purple, yellow, blue. The red token is the goal',
-  'rover (flagship).',
+  'The board is a 5x5 grid. The center cell (x=2, y=2) is the airlock — the',
+  'win target; rovers may start anywhere, including on the airlock. Every',
+  'coloured token on the grid is a rover; its colour is one of red, orange,',
+  'green, purple, yellow, blue. The red token is the goal rover (flagship).',
   '',
   'Coordinates are 0-based: x = column from the left (0-4), y = row from the',
   'top (0-4).',
@@ -94,8 +94,8 @@ export function extractJson(text: string): unknown | null {
 
 /**
  * Map a transcribed token list onto a validated puzzle. Colour names key
- * the rover cast; the red token becomes the flagship. Schema errors (a
- * rover on the airlock, overlaps, no flagship) surface as readable messages.
+ * the rover cast; the red token becomes the flagship. Schema errors
+ * (overlaps, no flagship) surface as readable messages.
  */
 export function puzzleFromTokens(
   input: unknown,
@@ -207,7 +207,10 @@ export async function importPhotoFromDataUrl(
   if (result.status !== 'found') {
     return {
       ok: false,
-      message: `transcribed layout is not solvable (${result.status})`,
+      message:
+        result.status === 'already-won'
+          ? 'the transcribed board is already solved — the flagship starts on the airlock'
+          : `transcribed layout is not solvable (${result.status})`,
     };
   }
   return { ok: true, puzzle: built.puzzle, par: result.solution.length };

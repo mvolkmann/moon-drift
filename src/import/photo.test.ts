@@ -78,14 +78,18 @@ describe('puzzleFromTokens', () => {
     expect(missing.ok === false && missing.message).toContain('rovers array');
   });
 
-  it('rejects a rover starting on the airlock (schema rule)', () => {
+  it('accepts a rover starting on the airlock (grid center)', () => {
+    // The schema no longer bans starting positions on the entry port.
     const onPort = puzzleFromTokens({
       rovers: [
-        { color: 'red', x: 2, y: 2 },
-        { color: 'orange', x: 0, y: 0 },
+        { color: 'red', x: 1, y: 4 },
+        { color: 'green', x: 2, y: 2 },
       ],
     });
-    expect(onPort.ok === false && onPort.message).toContain('entry port');
+    if (!onPort.ok) {
+      throw new Error(onPort.message);
+    }
+    expect(onPort.puzzle.rovers).toContainEqual({ id: 2, x: 2, y: 2 });
   });
 });
 
@@ -122,6 +126,17 @@ describe('importPhotoFromDataUrl', () => {
     expect(
       exhausted.ok === false && exhausted.message,
     ).toContain('ran out of tokens');
+  });
+
+  it('explains an already-solved transcription', async () => {
+    const outcome = await importPhotoFromDataUrl('data:image/png;base64,x', {
+      fetchImpl: fakeFetch(
+        JSON.stringify({ rovers: [{ color: 'red', x: 2, y: 2 }] }),
+      ),
+    });
+    expect(
+      outcome.ok === false && outcome.message,
+    ).toContain('already solved');
   });
 
   it('rejects an unsolvable transcription', async () => {

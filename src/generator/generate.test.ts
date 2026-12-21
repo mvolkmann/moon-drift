@@ -162,7 +162,7 @@ describe('randomCandidate', () => {
       expect(flagships).toBe(1);
 
       // The airlock starts empty: no rover — flagship or support — begins
-      // on the entry port cell (2,2) (schema rule).
+      // on the entry port cell (2,2) (generator invariant).
       for (const rover of layout.rovers) {
         expect(
           rover.x === 2 && rover.y === 2,

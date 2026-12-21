@@ -10,7 +10,6 @@ import type { Puzzle, PuzzleTier } from '../engine/types';
 import {
   BOARD_HEIGHT,
   BOARD_WIDTH,
-  ENTRY_PORT,
   MAX_ROVERS,
   PUZZLE_TIERS,
 } from '../engine/types';
@@ -114,14 +113,9 @@ export function validatePuzzle(input: unknown): ValidationResult<Puzzle> {
         flagships += 1;
       }
 
-      // The airlock starts empty: no rover — flagship or support — may
-      // begin on the entry port. Rovers may *come to rest* on it mid-game
-      // (that is how the game is won); only the start position is banned.
-      if (x === ENTRY_PORT.x && y === ENTRY_PORT.y) {
-        errors.push(
-          `rovers[${index}] cannot start on the entry port (grid centre)`,
-        );
-      }
+      // Rovers may start anywhere, including on the entry port (grid
+      // centre) — an already-won board is rejected downstream by the
+      // solver, not by the schema.
 
       const cellKey = y * BOARD_WIDTH + x;
       if (seenCells.has(cellKey)) {

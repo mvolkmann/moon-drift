@@ -136,25 +136,24 @@ describe('validatePuzzle', () => {
     expect(expectInvalid(two).some((e) => e.includes('flagship'))).toBe(true);
   });
 
-  it('rejects a flagship starting on the entry port (grid centre)', () => {
+  it('accepts a flagship starting on the entry port (grid centre)', () => {
+    // Rovers may start anywhere; an already-won board is the solver's
+    // problem (status 'already-won'), not a schema violation.
     const puzzle = validPuzzle();
     puzzle.rovers = [
       { id: 0, x: 2, y: 2, flagship: true },
       { id: 1, x: 3, y: 0 },
     ];
-    expect(expectInvalid(puzzle).some((e) => e.includes('entry port'))).toBe(true);
+    expect(validatePuzzle(puzzle).ok).toBe(true);
   });
 
-  it('rejects a support rover starting on the entry port (grid centre)', () => {
-    // The airlock starts empty: only mid-game rests on the port are legal.
+  it('accepts a support rover starting on the entry port (grid centre)', () => {
     const puzzle = validPuzzle();
     puzzle.rovers = [
       { id: 0, x: 1, y: 1, flagship: true },
       { id: 1, x: 2, y: 2 },
     ];
-    expect(expectInvalid(puzzle).some((e) => e.includes('entry port'))).toBe(
-      true,
-    );
+    expect(validatePuzzle(puzzle).ok).toBe(true);
   });
 
   it('rejects invalid rover fields', () => {
