@@ -1,0 +1,134 @@
+/**
+ * Photo-import module tests: JSON extraction, token→cast mapping, and the
+ * vision round-trip against an injected fetch.
+ */
+
+import { describe, expect, it } from 'vitest';
+import {
+  extractJson,
+  fileToDataUrl,
+  importPhotoFromDataUrl,
+  puzzleFromTokens,
+} from './photo';
+
+/** A fake fetch replying with the given model content. */
+function fakeFetch(
+  content: unknown,
+  init: { ok?: boolean; status?: number } = {},
+): typeof fetch {
+  const ok = init.ok ?? true;
+  const status = init.status ?? 200;
+  return (async () =>
+    ({
+      ok,
+      status,
+      json: async () => ({ choices: [{ message: { content } }] }),
+    })) as unknown as typeof fetch;
+}
+
+/** The physical Lunar Lockout #23 card, as the vision model would report it. */
+const CARD_TOKENS = {
+  rovers: [
+    { color: 'red', x: 1, y: 4 },
+    { color: 'orange', x: 1, y: 0 },
+    { color: 'green', x: 0, y: 1 },
+    { color: 'purple', x: 3, y: 1 },
+    { color: 'yellow', x: 4, y: 3 },
+  ],
+};
+
+describe('extractJson', () => {
+  it('parses a bare object and tolerates fences and prose', () => {
+    expect(extractJson('{"a":1}')).toEqual({ a: 1 });
+    expect(extractJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(extractJson('Sure!\n{"a":1}\nHope that helps.')).toEqual({ a: 1 });
+  });
+
+  it('returns null when nothing parses', () => {
+    expect(extractJson('no json here')).toBeNull();
+    expect(extractJson('{broken')).toBeNull();
+  });
+});
+
+describe('puzzleFromTokens', () => {
+  it('maps card colours onto the cast and validates', () => {
+    const result = puzzleFromTokens(CARD_TOKENS);
+    if (!result.ok) {
+      throw new Error(result.message);
+    }
+    expect(result.puzzle.rovers).toEqual([
+      { id: 0, x: 1, y: 4, flagship: true },
+      { id: 1, x: 1, y: 0 },
+      { id: 2, x: 0, y: 1 },
+      { id: 3, x: 3, y: 1 },
+      { id: 4, x: 4, y: 3 },
+    ]);
+  });
+
+  it('rejects unknown colours and missing arrays', () => {
+    const bad = puzzleFromTokens({
+      rovers: [{ color: 'magenta', x: 0, y: 0 }],
+    });
+    expect(bad.ok === false && bad.message).toContain('unknown colour');
+
+    const missing = puzzleFromTokens({ nope: true });
+    expect(missing.ok === false && missing.message).toContain('rovers array');
+  });
+
+  it('rejects a rover starting on the airlock (schema rule)', () => {
+    const onPort = puzzleFromTokens({
+      rovers: [
+        { color: 'red', x: 2, y: 2 },
+        { color: 'orange', x: 0, y: 0 },
+      ],
+    });
+    expect(onPort.ok === false && onPort.message).toContain('entry port');
+  });
+});
+
+describe('importPhotoFromDataUrl', () => {
+  it('round-trips the card photo into a solvable puzzle with par', async () => {
+    const content = '```json\n' + JSON.stringify(CARD_TOKENS) + '\n```';
+    const outcome = await importPhotoFromDataUrl('data:image/png;base64,x', {
+      fetchImpl: fakeFetch(content),
+    });
+    if (!outcome.ok) {
+      throw new Error(outcome.message);
+    }
+    expect(outcome.puzzle.rovers.length).toBe(5);
+    // The same layout as the committed lunar-23 puzzle.
+    expect(outcome.par).toBe(6);
+  });
+
+  it('surfaces HTTP failures and non-JSON replies', async () => {
+    const http = await importPhotoFromDataUrl('data:image/png;base64,x', {
+      fetchImpl: fakeFetch('', { ok: false, status: 503 }),
+    });
+    expect(http.ok === false && http.message).toContain('HTTP 503');
+
+    const garbage = await importPhotoFromDataUrl('data:image/png;base64,x', {
+      fetchImpl: fakeFetch('I cannot see a board.'),
+    });
+    expect(garbage.ok === false && garbage.message).toContain('JSON');
+  });
+
+  it('rejects an unsolvable transcription', async () => {
+    // A lone flagship in a corner is provably unsolvable under the rules.
+    const outcome = await importPhotoFromDataUrl('data:image/png;base64,x', {
+      fetchImpl: fakeFetch(
+        JSON.stringify({ rovers: [{ color: 'red', x: 0, y: 0 }] }),
+      ),
+    });
+    expect(outcome.ok === false && outcome.message).toContain('not solvable');
+  });
+});
+
+describe('fileToDataUrl', () => {
+  it('reads a File as a data URL', async () => {
+    const file = new File([new Uint8Array([1, 2, 3])], 'x.png', {
+      type: 'image/png',
+    });
+    const dataUrl = await fileToDataUrl(file);
+    expect(dataUrl.startsWith('data:image/png;base64,')).toBe(true);
+  });
+});

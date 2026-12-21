@@ -9,17 +9,21 @@
  *   Escape deselects.
  * - Hints run the solver from the current board and highlight the first
  *   move of the optimal continuation (cleared on any state change).
- * - The app opens with a random beginner puzzle; the puzzle picker lists
- *   the committed collection (tycho-04 stays available for selection);
+ * - The app opens with a random beginner puzzle; the puzzle picker dropdown
+ *   lists the committed collection (tycho-04 stays available for selection);
  *   the win overlay's "Next puzzle" button deals the fixed 20-puzzle
  *   journey (five per tier, easiest tier first) one puzzle at a time.
  *   When the journey is exhausted, the overlay switches to its
  *   completion state.
+ * - "Import photo…" transcribes a photo of a physical board through the
+ *   local vision server (same-origin proxy, key server-side) and plays the
+ *   result; see `src/import/photo.ts`.
  */
 
 import { type Direction, type Puzzle } from '../engine/types';
 import { Game } from '../engine/game';
 import { PUZZLES, loadPuzzle } from '../data/collection';
+import { fileToDataUrl, importPhotoFromDataUrl } from '../import/photo';
 import {
   JOURNEY_SIZE,
   generateJourneyPuzzle,
@@ -62,6 +66,9 @@ export class RgApp extends Wrec {
   declare hintRoverId: number;
   declare hintDirection: string;
   declare pickerHost: HTMLElement;
+  declare importButton: HTMLElement;
+  declare importInput: HTMLElement;
+  declare importStatus: HTMLElement;
 
   static properties = {
     // Empty at startup: the opening board is a generated beginner puzzle,
@@ -78,6 +85,11 @@ export class RgApp extends Wrec {
     hintRoverId: { type: Number, value: -1 },
     hintDirection: { type: String, value: '' },
     pickerHost: { type: HTMLElement },
+    importButton: { type: HTMLElement },
+    // wrec's ref requires the declared type to be HTMLElement, so the file
+    // input is cast at the point of use.
+    importInput: { type: HTMLElement },
+    importStatus: { type: HTMLElement },
   };
 
   private game: Game | null = null;
@@ -146,20 +158,33 @@ export class RgApp extends Wrec {
       flex-wrap: wrap;
     }
 
-    .picker button {
+    .picker select,
+    .import {
       background: var(--rg-panel);
-      color: var(--rg-dim);
+      color: var(--rg-text);
       border: 1px solid var(--rg-frame-line);
       border-radius: 8px;
       padding: 4px 10px;
       font: inherit;
       font-size: 12px;
       cursor: pointer;
+      max-width: 100%;
     }
 
-    .picker button.active {
-      color: var(--rg-text);
-      border-color: var(--rg-exit);
+    .import:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    .status {
+      margin: 0;
+      color: var(--rg-dim);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .status.error {
+      color: var(--rg-exit);
     }
 
     .help {
@@ -175,7 +200,12 @@ export class RgApp extends Wrec {
       <header class="top">
         <h1>MOON DRIFT</h1>
         <div class="picker" ref="pickerHost"></div>
+        <button type="button" class="import" ref="importButton">
+          Import photo…
+        </button>
+        <input type="file" accept="image/*" ref="importInput" hidden />
       </header>
+      <p class="status" role="status" ref="importStatus" hidden></p>
       <rg-hud
         move-count="this.moveCount"
         par="this.par"
@@ -214,6 +244,8 @@ export class RgApp extends Wrec {
     this.addEventListener('move-request', this.handleMoveRequest);
     this.addEventListener('restart-request', this.handleRestartRequest);
     this.addEventListener('next-puzzle-request', this.handleNextPuzzleRequest);
+    this.importButton?.addEventListener('click', this.handleImportClick);
+    this.importInput?.addEventListener('change', this.handleImportChange);
     this.isReady = true;
     this.startBeginnerPuzzle();
   }
@@ -233,6 +265,8 @@ export class RgApp extends Wrec {
     this.removeEventListener('move-request', this.handleMoveRequest);
     this.removeEventListener('restart-request', this.handleRestartRequest);
     this.removeEventListener('next-puzzle-request', this.handleNextPuzzleRequest);
+    this.importButton?.removeEventListener('click', this.handleImportClick);
+    this.importInput?.removeEventListener('change', this.handleImportChange);
     super.disconnectedCallback();
   }
 
@@ -410,6 +444,68 @@ export class RgApp extends Wrec {
     this.game?.restart();
   };
 
+  /** Opens the OS file picker for a puzzle photo. */
+  private handleImportClick = (): void => {
+    this.importInput?.click();
+  };
+
+  private handleImportChange = (): void => {
+    const input = this.importInput as HTMLInputElement | undefined | null;
+    const file = input?.files?.[0];
+    // Clear first so re-picking the same file still fires change.
+    if (input !== undefined && input !== null) {
+      input.value = '';
+    }
+    if (file === undefined) {
+      return;
+    }
+    void this.importFile(file);
+  };
+
+  /**
+   * Transcribe a photo through the local vision server and play the result.
+   * Transcribed boards are not committed puzzles — the picker dropdown
+   * drops back to its placeholder, like generated boards.
+   */
+  private async importFile(file: File): Promise<void> {
+    const button = this.importButton as HTMLButtonElement | undefined;
+    if (button !== undefined && button !== null) {
+      button.disabled = true;
+    }
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      this.setImportStatus('Transcribing with the local vision model…', false);
+      const outcome = await importPhotoFromDataUrl(dataUrl);
+      if (!outcome.ok) {
+        this.setImportStatus(outcome.message, true);
+        return;
+      }
+      this.startGame(outcome.puzzle, outcome.par);
+      this.puzzleId = '';
+      this.updatePickerActive();
+      this.setImportStatus(
+        `Imported ${outcome.puzzle.rovers.length} rovers, par ${outcome.par}.`,
+        false,
+      );
+    } catch (error) {
+      this.setImportStatus(`photo import failed: ${String(error)}`, true);
+    } finally {
+      if (button !== undefined && button !== null) {
+        button.disabled = false;
+      }
+    }
+  }
+
+  private setImportStatus(message: string, isError: boolean): void {
+    const status = this.importStatus;
+    if (status === undefined || status === null) {
+      return;
+    }
+    status.textContent = message;
+    status.classList.toggle('error', isError);
+    status.hidden = false;
+  }
+
   private handleNextPuzzleRequest = (): void => {
     // Deal the next journey puzzle — one at a time, five per tier, easiest
     // tier first. A slot whose generator run exhausts its candidate budget
@@ -437,6 +533,12 @@ export class RgApp extends Wrec {
   };
 
   private handleKey = (event: KeyboardEvent): void => {
+    // Game shortcuts stay out of the picker dropdown's way: while it has
+    // focus, keys belong to it (arrows navigate the options, letters type
+    // through them).
+    if (event.target instanceof HTMLSelectElement) {
+      return;
+    }
     const game = this.game;
     if (game === null) {
       return;
@@ -525,36 +627,57 @@ export class RgApp extends Wrec {
     game.select(rovers[next].id);
   }
 
+  /**
+   * The picker is a dropdown (one option per committed puzzle plus a
+   * placeholder for generated boards) — a button per puzzle would not scale
+   * once the collection grows.
+   */
   private buildPicker(): void {
     const host = this.pickerHost;
     if (host === undefined || host === null) {
       return;
     }
     host.replaceChildren();
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Puzzle');
+
+    // Placeholder for generated boards (random opening, journey deals): it
+    // is disabled so it can never be picked, only shown while the active
+    // board is not a committed puzzle.
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Generated puzzle';
+    placeholder.disabled = true;
+    select.appendChild(placeholder);
+
     for (const puzzle of PUZZLES) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = puzzle.name;
-      button.dataset.puzzleId = puzzle.id;
-      button.addEventListener('click', () => {
-        this.puzzleId = puzzle.id;
-      });
-      host.appendChild(button);
+      const option = document.createElement('option');
+      option.value = puzzle.id;
+      option.textContent = `${puzzle.name} — ${puzzle.tier}`;
+      select.appendChild(option);
     }
+
+    select.addEventListener('change', () => {
+      this.puzzleId = select.value;
+    });
+    host.appendChild(select);
     this.updatePickerActive();
   }
 
+  /** Keeps the dropdown in sync with the active puzzle id. */
   private updatePickerActive(): void {
     const host = this.pickerHost;
     if (host === undefined || host === null) {
       return;
     }
-    for (const button of Array.from(host.querySelectorAll('button'))) {
-      const active =
-        (button as HTMLButtonElement).dataset.puzzleId === this.puzzleId;
-      button.classList.toggle('active', active);
-      button.setAttribute('aria-pressed', String(active));
+    const select = host.querySelector('select') as HTMLSelectElement | null;
+    if (select === null) {
+      return;
     }
+    const match = Array.from(select.options).some(
+      (option) => option.value === this.puzzleId,
+    );
+    select.value = match ? this.puzzleId : '';
   }
 }
 

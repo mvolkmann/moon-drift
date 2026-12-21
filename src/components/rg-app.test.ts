@@ -110,10 +110,17 @@ function nextPuzzleButton(app: RgApp): HTMLButtonElement {
   return buttons[1];
 }
 
-/** Loads the committed tycho-04 puzzle through the picker. */
-async function loadTycho04(app: RgApp): Promise<void> {
+/** The picker dropdown inside the app's shadow root. */
+function pickerSelect(app: RgApp): HTMLSelectElement {
   const picker = app.shadowRoot!.querySelector('.picker')!;
-  (picker.querySelector('button') as HTMLButtonElement).click();
+  return picker.querySelector('select') as HTMLSelectElement;
+}
+
+/** Loads the committed tycho-04 puzzle through the picker dropdown. */
+async function loadTycho04(app: RgApp): Promise<void> {
+  const select = pickerSelect(app);
+  select.value = 'tycho-04';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
   await until(() => app.puzzleId === 'tycho-04');
   await until(
     () => appBoardRoot(app).querySelectorAll('rg-rover').length === 5,
@@ -189,10 +196,10 @@ describe('rg-app', () => {
     // MIN_PAR policy: beginner puzzles are par 2.
     expect(app.par).toBe(2);
     expect(app.moveCount).toBe(0);
-    // Generated boards are not committed puzzles — nothing is highlighted.
+    // Generated boards are not committed puzzles — the dropdown shows its
+    // placeholder, nothing committed is selected.
     expect(app.puzzleId).toBe('');
-    const picker = app.shadowRoot!.querySelector('.picker')!;
-    expect(picker.querySelectorAll('button.active').length).toBe(0);
+    expect(pickerSelect(app).value).toBe('');
   });
 
   it('falls back to the journey first puzzle when startup generation fails', async () => {
@@ -233,8 +240,7 @@ describe('rg-app', () => {
     await until(
       () => appBoardRoot(app).querySelectorAll('rg-rover').length === 5,
     );
-    const picker = app.shadowRoot!.querySelector('.picker')!;
-    expect(picker.querySelectorAll('button.active').length).toBe(1);
+    expect(pickerSelect(app).value).toBe('tycho-04');
   });
 
   it('solves tycho-04 through pointer interactions', async () => {
@@ -368,29 +374,50 @@ describe('rg-app', () => {
     await until(() => buttons[0].hasAttribute('disabled') === true);
   });
 
-  it('lists the collection in the picker and marks the active puzzle', async () => {
+  it('lists the collection in the picker dropdown and tracks the active puzzle', async () => {
     const app = await mountedApp();
-    const picker = app.shadowRoot!.querySelector('.picker')!;
-    const buttons = Array.from(
-      picker.querySelectorAll('button'),
-    ) as HTMLButtonElement[];
-    expect(buttons.length).toBe(PUZZLES.length);
-    expect(buttons[0].textContent).toBe(PUZZLES[0].name);
-    // The opening board is generated — nothing is highlighted yet.
-    expect(buttons[0].classList.contains('active')).toBe(false);
-    expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
+    const select = pickerSelect(app);
+    // One option per committed puzzle, plus the generated-board placeholder.
+    expect(select.options.length).toBe(PUZZLES.length + 1);
+    expect(select.options[0].value).toBe('');
+    expect(select.options[0].disabled).toBe(true);
+    expect(select.options[1].textContent).toContain(PUZZLES[0].name);
+    // The opening board is generated — the placeholder shows.
+    expect(select.value).toBe('');
 
-    // Selecting a committed puzzle loads it and marks it active.
-    buttons[0].click();
+    // Choosing a committed puzzle loads it; the dropdown tracks it.
+    select.value = PUZZLES[0].id;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
     await until(() => app.puzzleId === PUZZLES[0].id);
-    await until(() => buttons[0].classList.contains('active'));
-    expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+    await until(() => select.value === PUZZLES[0].id);
     expect(app.moveCount).toBe(0);
 
-    // Clicking the active puzzle is a no-op.
-    buttons[0].click();
-    await until(() => app.puzzleId === PUZZLES[0].id);
-    expect(app.moveCount).toBe(0);
+    // Keyboard shortcuts stay out of the dropdown's way: a keydown aimed
+    // at the select must not drive the game.
+    const before = app.moveCount;
+    select.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'r', bubbles: true }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(app.moveCount).toBe(before);
+  });
+
+  it('exposes the photo import control wired to a hidden file input', async () => {
+    const app = await mountedApp();
+    const root = app.shadowRoot!;
+    const button = root.querySelector('button.import') as HTMLButtonElement;
+    const input = root.querySelector('input[type="file"]') as HTMLInputElement;
+    const status = root.querySelector('.status') as HTMLElement;
+    expect(button).not.toBeNull();
+    expect(input).not.toBeNull();
+    expect(input.accept).toBe('image/*');
+    // The status line only appears once an import runs.
+    expect(status.hidden).toBe(true);
+
+    // Clicking the button opens the OS file picker.
+    const clickSpy = vi.spyOn(input, 'click');
+    button.click();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
   });
 
   it('deals the first journey puzzle from the win overlay', async () => {
@@ -429,10 +456,10 @@ describe('rg-app', () => {
     // One puzzle per request: exactly slot 0 was dealt.
     expect(vi.mocked(generateJourneyPuzzle)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(generateJourneyPuzzle)).toHaveBeenCalledWith(0);
-    // Journey boards are not committed puzzles — nothing stays highlighted.
+    // Journey boards are not committed puzzles — the dropdown drops back
+    // to its placeholder.
     expect(app.puzzleId).toBe('');
-    const picker = app.shadowRoot!.querySelector('.picker')!;
-    expect(picker.querySelectorAll('button.active').length).toBe(0);
+    expect(pickerSelect(app).value).toBe('');
   });
 
   it('skips a journey slot whose generation fails and deals the next one', async () => {
@@ -474,8 +501,7 @@ describe('rg-app', () => {
       0, 1,
     ]);
     expect(app.puzzleId).toBe('');
-    const picker = app.shadowRoot!.querySelector('.picker')!;
-    expect(picker.querySelectorAll('button.active').length).toBe(0);
+    expect(pickerSelect(app).value).toBe('');
   });
 
   it('switches to the completion state when every remaining slot fails', async () => {

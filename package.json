@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "solve": "tsx src/dev/solver-cli.ts",
     "generate": "tsx tools/generate.ts",
+    "puzzle:import": "tsx tools/import.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",

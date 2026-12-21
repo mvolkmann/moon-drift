@@ -7,9 +7,10 @@
 
 import type { Puzzle } from '../engine/types';
 import tycho04 from './puzzles/tycho-04.json';
+import lunar23 from './puzzles/lunar-23.json';
 import { validatePuzzle } from './schema';
 
-export const RAW_PUZZLES: readonly unknown[] = Object.freeze([tycho04]);
+export const RAW_PUZZLES: readonly unknown[] = Object.freeze([tycho04, lunar23]);
 
 /** Validate and return every puzzle in the collection. Throws on invalid data. */
 export function loadCollection(): Puzzle[] {

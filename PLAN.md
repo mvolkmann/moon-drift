@@ -405,6 +405,9 @@ run. **Depends on:** M2–M6.
 | 2026-12-21 | Feature   | **"New puzzle" removed; journey completion state** — the random free-play button and its generation code are gone; after the 20th puzzle the win overlay hides "Next puzzle" and shows a completion note, and a failed slot is skipped rather than falling back to random (see completion note) |
 | 2026-12-21 | Feature   | **No one-move puzzles** — the generator rejects any candidate solvable in fewer than `MIN_PAR` (2) moves as `tooEasy`; beginner puzzles are now par 2, and journey slot 0's former par-1 triviality is gone (see completion note) |
 | 2026-12-21 | Feature   | **Random beginner opening** — the app opens with a generated random beginner puzzle instead of tycho-04; tycho-04 stays committed and picker-selectable for the planned predefined-puzzle selector (see random-opening note) |
+| 2026-12-21 | Feature   | **Puzzle import CLI** — `pnpm puzzle:import` validates a hand-authored layout, proves solvability with the BFS solver, enforces the par policy, writes `src/data/puzzles/<id>.json`, and registers it in the collection; first import is the physical "Lunar Lockout #23" card, read from the photo (see import note) |
+| 2026-12-21 | Feature   | **Puzzle picker dropdown** — the button-per-puzzle picker became a single `<select>` (disabled placeholder for generated boards + one option per committed puzzle) so the collection scales past a handful of puzzles; game shortcuts stand down while the dropdown has focus (see dropdown note) |
+| 2026-12-21 | Feature   | **In-game photo import** — an "Import photo…" button transcribes a board photo through the local oMLX vision server (Vite dev-server proxy injects the API key server-side), validates + solves the transcription, and plays it; the vision pass also corrected the committed `lunar-23` layout — yellow at (4,3), par 6 (see photo-import note) |
 
 ### Execution note (resolved 2026-12-20)
 
@@ -1105,6 +1108,86 @@ tycho-04-dependent test (pointer solve, keyboard, hint, undo/restart)
 now loads tycho-04 through the picker first via a `loadTycho04`
 helper. Suite 205/205, lint/typecheck clean.
 
+### Design change note (2026-12-21): photo-to-puzzle import (`pnpm puzzle:import`)
+
+User request: *"Add the ability to upload a photo of a puzzle and store its
+description in `src/data/puzzles` in the same format as tycho-04.json."*
+The agent's vision path was unblocked first: the local oMLX server already
+served `mlx-qwen4-4bit` as a VLM (verified with a probe image), but OpenCode
+assumed custom-provider models were text-only — fixed by declaring
+`capabilities.input: ["text", "image"]` for the oMLX models in the user's
+global OpenCode config, after which the `read` tool ingested the card photo
+directly.
+
+- **The card** is "Lunar Lockout" #23 (ADVANCED). Its five tiles map 1:1 onto
+  the rover cast — red flagship at (1,4), orange (1,0), green (0,1), purple
+  (3,1), yellow **(4,3)** — and the card's radial centre tile is the fixed
+  airlock at (2,2), confirming the transcription. (The first manual read
+  placed yellow at (3,3); the in-app vision import plus a crop-and-view pixel
+  check later proved (4,3) correct — see the correction below.)
+- **`tools/import.ts`** — CLI: `--id --name --tier --rovers <json> [--min-par
+  n] [--out dir] [--force]`. Validates with `validatePuzzle`, proves
+  solvability with `solve()`, enforces par ≥ `--min-par` (default
+  `MIN_PAR` = 2, matching the generator's no-one-move policy), writes
+  normalised JSON (rovers sorted by id, `flagship` only when true), and
+  edits `src/data/collection.ts` through a pure `registerInCollection`
+  transform (import line + RAW_PUZZLES entry) that refuses to run when the
+  file doesn't match the expected shape. Pure pieces exported for tests.
+- **First import:** `lunar-23` "Lunar Lockout 23", tier advanced,
+  solver-verified on its committed layout (par corrected below).
+- Suite 220/220 (15 new import tests), lint/typecheck clean.
+- **Correction (2026-12-21, during the photo-import work):** the committed
+  layout had yellow at (3,3), read by eye. The in-app vision transcription
+  and a crop-and-view pixel check both place yellow at **(4,3)**. The JSON
+  was fixed; the puzzle now solves at **par 6**, optimal
+  `[r1:S, r1:E, r1:N, r3:W, r0:N, r0:E]`.
+
+### Design change note (2026-12-21): puzzle picker dropdown
+
+User request: the button-per-puzzle picker "doesn't scale" once there are
+many puzzles — replace it with a dropdown. `buildPicker()` in `rg-app.ts`
+now builds one `<select>` (imperative DOM, matching the wrec pattern): a
+disabled placeholder option with value `''` shown while the active board is
+generated, then one option per `PUZZLES` entry labelled `name — tier`.
+Selecting an option sets `puzzleId` (which re-inits the game);
+`updatePickerActive()` syncs `select.value` with the active id, falling back
+to the placeholder for generated boards and journey deals. `handleKey`
+ignores keydowns whose target is the select so arrow keys navigate options
+instead of driving the game. Tests drive the dropdown through
+`select.value` + a `change` event (the `pickerSelect` / `loadTycho04`
+helpers). Suite 220/220 at the time, lint/typecheck clean.
+
+### Design change note (2026-12-21): in-game photo import
+
+User request: *"add a button that can be clicked to upload an image of a
+puzzle to be loaded."*
+
+- **`src/import/photo.ts`** — the transcription pipeline: a system prompt
+  pins the 5×5 contract (centre tile is the airlock, 0-based coords, JSON
+  only), `extractJson` tolerates fences/prose, `puzzleFromTokens` maps
+  colour names onto the rover cast (red = flagship id 0) and re-validates
+  through `validatePuzzle`, then `solve()` proves solvability and yields
+  par. `importPhotoFromDataUrl` takes an injectable `fetch` for tests.
+- **Vite dev-server proxy** (`vite.config.ts`, `omlxProxy`): the page
+  POSTs same-origin to `/api/omlx/*`; the middleware forwards to
+  `http://127.0.0.1:8000` injecting the Bearer key server-side (from
+  `OMLX_API_KEY`, else `~/.omlx/settings.json`), so the key never reaches
+  the browser. Missing key → 503, unreachable server → 502.
+- **UI** (`rg-app.ts`): an "Import photo…" button + hidden `accept="image/*"`
+  file input + a status line. The import disables the button while running,
+  loads the transcribed board through `startGame`, and clears `puzzleId`
+  (imports are not committed puzzles — the dropdown drops to its
+  placeholder). Failures surface as readable status messages.
+- **wrec gotcha:** `ref` properties must be declared with type `HTMLElement`
+  — declaring the file input as `HTMLInputElement` made wrec throw during
+  the initial attribute scan and the whole body failed to render. Cast at
+  the point of use instead.
+- **End-to-end proof:** `tools/verify-photo-import.ts` runs the app's real
+  `importPhotoFromDataUrl` against the card photo through the live proxy;
+  the model's transcription matched the corrected layout (yellow (4,3),
+  par 6), which is what caught the committed-JSON bug.
+- Suite 230/230 (10 new tests), lint/typecheck clean.
+
 ### Deviations from the original plan
 
 - **wrec deferred to M4.** Its exact API could not be verified (registry
@@ -1129,10 +1212,10 @@ helper. Suite 205/205, lint/typecheck clean.
 ```
 lunar-lockout/
 ├── AGENTS.md, PLAN.md, prompts.md
-├── package.json          # pnpm scripts: dev/build/test/lint/format/typecheck/solve/generate
+├── package.json          # pnpm scripts: dev/build/test/lint/format/typecheck/solve/generate/puzzle:import
 ├── pnpm-workspace.yaml   # allowBuilds: esbuild (pnpm 12 build approval)
 ├── tsconfig.json         # strict TS, resolveJsonModule, noEmit, wrec paths alias
-├── vite.config.ts        # Vite + Vitest (happy-dom environment, src + tools test globs)
+├── vite.config.ts        # Vite + Vitest (happy-dom, src + tools globs) + oMLX vision proxy
 ├── eslint.config.js      # ESLint 9 flat config + typescript-eslint
 ├── .prettierrc.json, .gitignore, index.html
 ├── src/
@@ -1164,20 +1247,28 @@ lunar-lockout/
     │   ├── rg-board.ts   # SVG grid + rover/marker layers; snapshotBoard helper
     │   ├── rg-hud.ts     # move counter, par, undo/redo/hint/restart
     │   ├── rg-win.ts     # victory overlay (count vs par; Play again/Next; completion)
-    │   ├── rg-app.ts     # composition root: Game, picker, keyboard, hints
+    │   ├── rg-app.ts     # composition root: Game, picker dropdown, photo
+    │   │                 #   import, keyboard, hints
     │   ├── test-utils.ts # shared `until` polling helper for async renders
     │   └── *.test.ts     # component suites + smoke test
+    ├── import/
+    │   ├── photo.ts      # photo→puzzle: vision transcription, cast mapping,
+    │   │                 #   schema validation, solver par
+    │   └── photo.test.ts
     ├── dev/
     │   ├── solver-cli.ts # `pnpm solve <puzzleId>`: solve + Game replay
     │   └── solver-cli.test.ts
     └── data/
         ├── schema.ts     # validatePuzzle (collects all errors)
         ├── collection.ts # validated loader over committed puzzles
-        ├── puzzles/tycho-04.json
+        ├── puzzles/tycho-04.json, lunar-23.json
         └── *.test.ts     # schema + collection suites
 └── tools/
     ├── generate.ts       # `pnpm generate` CLI: flags, JSON/files output, report
-    └── generate.test.ts  # arg parsing + report formatting suites
+    ├── generate.test.ts  # arg parsing + report formatting suites
+    ├── import.ts         # `pnpm puzzle:import` CLI: validate + solve + write + register
+    ├── import.test.ts    # arg parsing + collection registration suites
+    └── verify-photo-import.ts # live check: app import path vs dev proxy + oMLX
 ```
 
 *Maintainers: update this table and the relevant milestone section as
