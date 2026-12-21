@@ -71,7 +71,25 @@ describe('rg-win', () => {
     expect(requests).toEqual([{ requested: true }]);
   });
 
-  it('dispatches new-puzzle-request from the second button', async () => {
+  it('dispatches next-puzzle-request from the middle button', async () => {
+    const el = await mountedWin(2, 2);
+    const requests: unknown[] = [];
+    el.addEventListener('next-puzzle-request', () => {
+      requests.push({ requested: true });
+    });
+    const buttons = Array.from(
+      el.shadowRoot!.querySelectorAll('button'),
+    ) as HTMLButtonElement[];
+    // Order: Play again, Next puzzle (journey), New puzzle (random).
+    expect(buttons.length).toBe(3);
+    expect(buttons[0].textContent).toContain('Play again');
+    expect(buttons[1].textContent).toContain('Next puzzle');
+    expect(buttons[2].textContent).toContain('New puzzle');
+    buttons[1].click();
+    expect(requests).toEqual([{ requested: true }]);
+  });
+
+  it('dispatches new-puzzle-request from the last button', async () => {
     const el = await mountedWin(2, 2);
     const requests: unknown[] = [];
     el.addEventListener('new-puzzle-request', () => {
@@ -80,11 +98,7 @@ describe('rg-win', () => {
     const buttons = Array.from(
       el.shadowRoot!.querySelectorAll('button'),
     ) as HTMLButtonElement[];
-    // Order: Play again (restart the same puzzle), New puzzle (generate).
-    expect(buttons.length).toBe(2);
-    expect(buttons[0].textContent).toContain('Play again');
-    expect(buttons[1].textContent).toContain('New puzzle');
-    buttons[1].click();
+    buttons[2].click();
     expect(requests).toEqual([{ requested: true }]);
   });
 });

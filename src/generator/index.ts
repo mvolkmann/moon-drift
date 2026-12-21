@@ -5,3 +5,4 @@
 export * from './rng';
 export * from './difficulty';
 export * from './generate';
+export * from './journey';

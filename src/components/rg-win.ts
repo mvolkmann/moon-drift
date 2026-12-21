@@ -2,8 +2,9 @@
  * <rg-win> — victory overlay shown when the flagship reaches the airlock.
  *
  * The app toggles the host's `hidden` attribute; `moves` and `par` feed the
- * result line. The buttons dispatch `restart-request` (same puzzle again)
- * and `new-puzzle-request` (a freshly generated puzzle).
+ * result line. The buttons dispatch `restart-request` (same puzzle again),
+ * `next-puzzle-request` (advance the ordered puzzle journey), and
+ * `new-puzzle-request` (a freshly generated random puzzle).
  *
  * Template note: wrec text bindings require the whole element text to be a
  * single `this.`-prefixed expression, and wrec's template matcher needs the
@@ -91,6 +92,9 @@ export class RgWin extends Wrec {
         <div class="actions">
           <button onClick="this.dispatch('restart-request')" type="button">
             Play again
+          </button>
+          <button onClick="this.dispatch('next-puzzle-request')" type="button">
+            Next puzzle
           </button>
           <button onClick="this.dispatch('new-puzzle-request')" type="button">
             New puzzle

@@ -3,20 +3,26 @@
  *
  * - Feeds board/HUD/win state to children via declarative property bindings.
  * - Handles `rover-select`, `move-request`, `hud-action`, `restart-request`,
- *   `new-puzzle-request`.
+ *   `next-puzzle-request`, `new-puzzle-request`.
  * - Keyboard controls: arrows move the selected rover, Tab cycles rovers,
  *   Z/Y (and Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z) undo/redo, H hint, R restart,
  *   Escape deselects.
  * - Hints run the solver from the current board and highlight the first
  *   move of the optimal continuation (cleared on any state change).
  * - The puzzle picker lists the committed collection; the win overlay's
- *   "New puzzle" button generates a fresh random puzzle at runtime.
+ *   "Next puzzle" button deals the fixed 20-puzzle journey (five per tier,
+ *   easiest tier first) one puzzle at a time, and "New puzzle" generates a
+ *   fresh random puzzle at runtime.
  */
 
 import { PUZZLE_TIERS, type Direction, type Puzzle } from '../engine/types';
 import { Game } from '../engine/game';
 import { PUZZLES, loadPuzzle } from '../data/collection';
-import { generatePuzzles } from '../generator';
+import {
+  JOURNEY_SIZE,
+  generateJourneyPuzzle,
+  generatePuzzles,
+} from '../generator';
 import { solve, solveFromBoard } from '../solver';
 import { css, html, Wrec } from 'wrec';
 import { snapshotBoard } from './rg-board';
@@ -71,6 +77,11 @@ export class RgApp extends Wrec {
   private unsubscribe: (() => void) | null = null;
   private parCache = new Map<string, number>();
   private isReady = false;
+  /**
+   * Next journey slot to deal. Advances only when a journey puzzle is
+   * successfully dealt; session-scoped, like all other game state.
+   */
+  private journeySlot = 0;
 
   static css = css`
     :host {
@@ -194,6 +205,7 @@ export class RgApp extends Wrec {
     this.addEventListener('rover-select', this.handleRoverSelect);
     this.addEventListener('move-request', this.handleMoveRequest);
     this.addEventListener('restart-request', this.handleRestartRequest);
+    this.addEventListener('next-puzzle-request', this.handleNextPuzzleRequest);
     this.addEventListener('new-puzzle-request', this.handleNewPuzzleRequest);
     this.isReady = true;
     this.initPuzzle(this.puzzleId);
@@ -213,6 +225,7 @@ export class RgApp extends Wrec {
     this.removeEventListener('rover-select', this.handleRoverSelect);
     this.removeEventListener('move-request', this.handleMoveRequest);
     this.removeEventListener('restart-request', this.handleRestartRequest);
+    this.removeEventListener('next-puzzle-request', this.handleNextPuzzleRequest);
     this.removeEventListener('new-puzzle-request', this.handleNewPuzzleRequest);
     super.disconnectedCallback();
   }
@@ -350,6 +363,27 @@ export class RgApp extends Wrec {
 
   private handleNewPuzzleRequest = (): void => {
     this.startNewPuzzle();
+  };
+
+  private handleNextPuzzleRequest = (): void => {
+    // Deal the next journey puzzle — one at a time, five per tier, easiest
+    // tier first. Outside the journey (all slots played) or when a slot's
+    // generator run exhausts its candidate budget, fall through to the
+    // random "New puzzle" path so the button always has an effect.
+    const generated =
+      this.journeySlot < JOURNEY_SIZE
+        ? generateJourneyPuzzle(this.journeySlot)
+        : undefined;
+    if (generated === undefined) {
+      this.startNewPuzzle();
+      return;
+    }
+    this.journeySlot += 1;
+    this.startGame(generated.puzzle, generated.par);
+    // Same picker handling as startNewPuzzle: journey boards are not
+    // committed puzzles, so nothing stays highlighted.
+    this.puzzleId = '';
+    this.updatePickerActive();
   };
 
   /**

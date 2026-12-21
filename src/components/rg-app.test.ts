@@ -10,10 +10,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PUZZLES } from '../data/collection';
 // The app imports the generator barrel; the mock below wraps the real
 // implementation so tests can steer it (force a budget exhaustion). The
-// direct `generate.ts` import is NOT mocked — it gives the genuine function
-// for computing expected outcomes and restoring the wrapper.
-import { generatePuzzles } from '../generator';
+// direct `generate.ts` / `journey.ts` imports are NOT mocked — they give
+// the genuine functions for computing expected outcomes and restoring the
+// wrapper.
+import {
+  JOURNEY_SIZE,
+  generateJourneyPuzzle,
+  generatePuzzles,
+} from '../generator';
 import { generatePuzzles as realGeneratePuzzles } from '../generator/generate';
+import { generateJourneyPuzzle as realGenerateJourneyPuzzle } from '../generator/journey';
 // Side-effect import keeps the module (and its custom-element registration)
 // alive; `RgApp` itself is only used as a type.
 import './rg-app';
@@ -22,13 +28,20 @@ import { until } from './test-utils';
 
 vi.mock('../generator', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../generator')>();
-  return { ...actual, generatePuzzles: vi.fn(actual.generatePuzzles) };
+  return {
+    ...actual,
+    generatePuzzles: vi.fn(actual.generatePuzzles),
+    generateJourneyPuzzle: vi.fn(actual.generateJourneyPuzzle),
+  };
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  // The wrapper must keep delegating to the real generator for later tests.
+  // The wrappers must keep delegating to the real generator for later tests.
   vi.mocked(generatePuzzles).mockImplementation(realGeneratePuzzles);
+  vi.mocked(generateJourneyPuzzle).mockImplementation(
+    realGenerateJourneyPuzzle,
+  );
 });
 
 interface RoverElement extends HTMLElement {
@@ -89,8 +102,40 @@ function newPuzzleButton(app: RgApp): HTMLButtonElement {
   const buttons = Array.from(
     win.querySelectorAll('button'),
   ) as HTMLButtonElement[];
-  // Order: Play again (restart), New puzzle (generate).
+  // Order: Play again, Next puzzle (journey), New puzzle (random).
+  return buttons[2];
+}
+
+function nextPuzzleButton(app: RgApp): HTMLButtonElement {
+  const win = app.shadowRoot!.querySelector('rg-win')!.shadowRoot!;
+  const buttons = Array.from(
+    win.querySelectorAll('button'),
+  ) as HTMLButtonElement[];
   return buttons[1];
+}
+
+/** Plays tycho-04's three-move optimal line and waits for the win overlay. */
+async function winTycho04(app: RgApp): Promise<void> {
+  const boardRoot = appBoardRoot(app);
+  await until(() => boardRoot.querySelectorAll('rg-rover').length === 5);
+
+  // Move 1 — orange (rover 1) north, stopping against yellow at (3,0).
+  await selectRover(app, 1);
+  await until(() => boardRoot.querySelectorAll('.marker').length === 1);
+  marker(boardRoot, 'north').click();
+  await until(() => app.moveCount === 1);
+
+  // Move 2 — green (rover 2) east, stopping against orange at (3,1).
+  await selectRover(app, 2);
+  await until(() => boardRoot.querySelectorAll('.marker').length === 1);
+  marker(boardRoot, 'east').click();
+  await until(() => app.moveCount === 2);
+
+  // Move 3 — the red flagship north onto the airlock, blocked by green.
+  await selectRover(app, 0);
+  await until(() => boardRoot.querySelectorAll('.marker').length === 2);
+  marker(boardRoot, 'north').click();
+  await until(() => app.isWon);
 }
 
 async function selectRover(app: RgApp, roverId: number): Promise<void> {
@@ -352,5 +397,125 @@ describe('rg-app', () => {
     );
     const picker = app.shadowRoot!.querySelector('.picker')!;
     expect(picker.querySelectorAll('button.active').length).toBe(1);
+  });
+
+  it('deals the first journey puzzle from the win overlay', async () => {
+    const app = await mountedApp();
+    await winTycho04(app);
+
+    // Slot 0 is the first beginner puzzle; the real generator (wrapped by
+    // the barrel mock) makes it deterministic.
+    const expected = realGenerateJourneyPuzzle(0);
+    expect(expected).toBeDefined();
+    const expectedRovers = expected!.puzzle.rovers;
+
+    nextPuzzleButton(app).click();
+
+    await until(() => {
+      const rovers = Array.from(
+        appBoardRoot(app).querySelectorAll('rg-rover'),
+      ) as RoverElement[];
+      return (
+        rovers.length === expectedRovers.length &&
+        rovers.every(
+          (rover, index) =>
+            rover.roverId === expectedRovers[index].id &&
+            rover.x === expectedRovers[index].x &&
+            rover.y === expectedRovers[index].y,
+        )
+      );
+    });
+    expect(app.par).toBe(expected!.par);
+    // Beginner band: par 1–2.
+    expect(app.par).toBeGreaterThanOrEqual(1);
+    expect(app.par).toBeLessThanOrEqual(2);
+    expect(app.isWon).toBe(false);
+    expect(app.moveCount).toBe(0);
+    // One puzzle per request: exactly slot 0 was dealt.
+    expect(vi.mocked(generateJourneyPuzzle)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(generateJourneyPuzzle)).toHaveBeenCalledWith(0);
+    // Journey boards are not committed puzzles — nothing stays highlighted.
+    expect(app.puzzleId).toBe('');
+    const picker = app.shadowRoot!.querySelector('.picker')!;
+    expect(picker.querySelectorAll('button.active').length).toBe(0);
+  });
+
+  it('falls back to a random puzzle when journey generation fails', async () => {
+    const app = await mountedApp();
+    await winTycho04(app);
+
+    vi.mocked(generateJourneyPuzzle).mockReturnValue(undefined);
+    // Pin the random tier (index 0 → beginner) and seed (0.5 → 2147483648)
+    // so the fallback outcome is deterministic.
+    const random = vi.spyOn(Math, 'random');
+    random.mockReturnValueOnce(0);
+    random.mockReturnValueOnce(0.5);
+
+    const expected = realGeneratePuzzles({
+      seed: Math.floor(0.5 * 2 ** 32),
+      tier: 'beginner',
+      count: 1,
+    });
+    expect(expected.puzzles.length).toBe(1);
+    const expectedRovers = expected.puzzles[0].puzzle.rovers;
+
+    nextPuzzleButton(app).click();
+
+    await until(() => {
+      const rovers = Array.from(
+        appBoardRoot(app).querySelectorAll('rg-rover'),
+      ) as RoverElement[];
+      return (
+        rovers.length === expectedRovers.length &&
+        rovers.every(
+          (rover, index) =>
+            rover.roverId === expectedRovers[index].id &&
+            rover.x === expectedRovers[index].x &&
+            rover.y === expectedRovers[index].y,
+        )
+      );
+    });
+    expect(app.par).toBe(expected.puzzles[0].par);
+    expect(app.puzzleId).toBe('');
+  });
+
+  it('falls back to a random puzzle once the journey is exhausted', async () => {
+    const app = await mountedApp();
+    await winTycho04(app);
+
+    // Fast-forward the journey cursor past the last slot.
+    (app as unknown as { journeySlot: number }).journeySlot = JOURNEY_SIZE;
+
+    const random = vi.spyOn(Math, 'random');
+    random.mockReturnValueOnce(0);
+    random.mockReturnValueOnce(0.5);
+    const expected = realGeneratePuzzles({
+      seed: Math.floor(0.5 * 2 ** 32),
+      tier: 'beginner',
+      count: 1,
+    });
+    expect(expected.puzzles.length).toBe(1);
+    const expectedRovers = expected.puzzles[0].puzzle.rovers;
+
+    nextPuzzleButton(app).click();
+
+    await until(() => {
+      const rovers = Array.from(
+        appBoardRoot(app).querySelectorAll('rg-rover'),
+      ) as RoverElement[];
+      return (
+        rovers.length === expectedRovers.length &&
+        rovers.every(
+          (rover, index) =>
+            rover.roverId === expectedRovers[index].id &&
+            rover.x === expectedRovers[index].x &&
+            rover.y === expectedRovers[index].y,
+        )
+      );
+    });
+    expect(app.par).toBe(expected.puzzles[0].par);
+    // No journey slot was consulted outside the journey.
+    expect(vi.mocked(generateJourneyPuzzle)).not.toHaveBeenCalled();
+    expect(app.puzzleId).toBe('');
   });
 });

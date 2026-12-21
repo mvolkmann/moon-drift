@@ -401,6 +401,7 @@ run. **Depends on:** M2–M6.
 | 2026-12-20 | Feature   | **New puzzle from the win overlay** — a "New puzzle" button generates a fresh random puzzle at runtime (uniform-random tier + seed via the existing generator, with retries and a default-puzzle fallback); the app's game init was split into a shared `startGame(puzzle, par)` (see new-puzzle note) |
 | 2026-12-20 | Bugfix    | **Drags felt broken** — releases outside the board silently lost the gesture, illegal-direction drags were rejected with zero feedback (then left a confusing selection behind), and right-button drags fired moves; drag finalisation moved to `document`-level listeners, rovers now select on press, and non-primary buttons are ignored (see drag-feel note) |
 | 2026-12-20 | Feature   | **Dragged rovers follow the cursor** — the sprite tracks the pointer during the drag via a `--rg-drag-x/--rg-drag-y` offset composed into its positioning transform (an inline-transform first attempt clobbered the cell position and flung the rover around — corrected same day), with the slide transition off mid-gesture and a smooth slide to the resting cell on release (see cursor-follow note) |
+| 2026-12-21 | Feature   | **Ordered puzzle journey** — the win overlay's new "Next puzzle" button deals a fixed 20-puzzle progression (5 per tier, beginner → expert) one puzzle at a time from deterministic per-slot seeds, falling back to random generation when the journey is exhausted or a slot's budget runs out (see journey note) |
 
 ### Execution note (resolved 2026-12-20)
 
@@ -981,6 +982,46 @@ by exactly the pointer delta (-50, -60); a trusted CDP drag on an
 illegal direction snapped home with props cleared and the transition
 restored.
 
+### Design change note (2026-12-21): ordered puzzle journey
+
+User request: provide the puzzles in order from least to most
+difficult so users can progress through them. Refined in Q&A: the
+journey is **generated, not a committed file collection** — one puzzle
+at a time, **5 puzzles from each tier before moving on to the next**
+(4 tiers × 5 = 20 puzzles total).
+
+Design:
+
+- **`src/generator/journey.ts`** — a fixed 20-slot journey. Slot `i`
+  maps to a tier (`floor(i / 5)`, beginner → intermediate → advanced →
+  expert) and to a deterministic seed derived by FNV-1a over
+  `'moon-drift-journey:<slot>'`, so the whole journey is reproducible
+  without committing 20 puzzle files. `generateJourneyPuzzle(slot)`
+  runs the existing seeded generator for exactly **one** puzzle
+  (`count: 1`) and restamps it with a stable `journey-<NN>` id /
+  `Journey <NN> — <tier>` name (the generator's raw stamp embeds the
+  seed, an implementation detail).
+- **Win overlay** gains a middle **Next puzzle** button
+  (`next-puzzle-request`) between Play again and New puzzle.
+  `<rg-app>` keeps a session-scoped `journeySlot` cursor, deals one
+  puzzle per click, and advances only on a successful deal. Outside
+  the journey (all 20 dealt) or when a slot's generator run exhausts
+  its budget, Next falls through to the existing random New-puzzle
+  path so the button always has an effect. Journey boards clear the
+  picker highlight, like all generated puzzles.
+- Progress is **session-scoped** (no localStorage), consistent with
+  the app's otherwise stateless design — a refresh restarts the
+  journey at slot 0.
+
+Tests: `journey.test.ts` (slot→tier mapping, seed determinism and
+distinctness, one-at-a-time generation with par-band assertions,
+out-of-range undefined); rg-app tests cover the deal, failed-deal
+fallback, and exhausted-journey fallback paths (the barrel mock now
+wraps `generateJourneyPuzzle` alongside `generatePuzzles`). Suite
+202/202, lint/typecheck clean. Verified live: win tycho-04 → Next
+deals a par-1 beginner board (picker cleared); solve it → Next deals a
+different beginner board.
+
 ### Deviations from the original plan
 
 - **wrec deferred to M4.** Its exact API could not be verified (registry
@@ -1032,13 +1073,14 @@ lunar-lockout/
     │   ├── rng.ts        # mulberry32 PRNG, shuffle, FNV-1a seed derivation
     │   ├── difficulty.ts # metrics, bounded state-space walk, tier classifier
     │   ├── generate.ts   # candidate loop + solver validation + rejection stats
+    │   ├── journey.ts    # fixed 20-slot ordered progression (5 per tier)
     │   ├── index.ts      # barrel
-    │   └── *.test.ts     # rng / difficulty / generator suites
+    │   └── *.test.ts     # rng / difficulty / generator / journey suites
     ├── components/       # wrec Web Components (M4)
     │   ├── rg-rover.ts   # inline-SVG rover sprite, selection/hint states
     │   ├── rg-board.ts   # SVG grid + rover/marker layers; snapshotBoard helper
     │   ├── rg-hud.ts     # move counter, par, undo/redo/hint/restart
-    │   ├── rg-win.ts     # victory overlay (count vs par)
+    │   ├── rg-win.ts     # victory overlay (count vs par; Play again/Next/New)
     │   ├── rg-app.ts     # composition root: Game, picker, keyboard, hints
     │   ├── test-utils.ts # shared `until` polling helper for async renders
     │   └── *.test.ts     # component suites + smoke test
