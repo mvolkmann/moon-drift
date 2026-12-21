@@ -119,11 +119,15 @@ describe('rg-board', () => {
     const el = await mountedBoard(createBoard(dashPuzzle));
     const root = el.shadowRoot!;
     expect(root.querySelectorAll('.cell').length).toBe(25);
-    // The port is fixed at the grid center (2,2): one landing-pad cell,
-    // its red core, and its center dot.
+    // The port is fixed at the grid center (2,2): one stamped tile — cell,
+    // red tile, ridge comb, pale socket, dark hole.
     expect(root.querySelectorAll('.exit-cell').length).toBe(1);
-    expect(root.querySelectorAll('.exit-core').length).toBe(1);
-    expect(root.querySelectorAll('.exit-dot').length).toBe(1);
+    expect(root.querySelectorAll('.exit-tile').length).toBe(1);
+    expect(root.querySelectorAll('.exit-socket').length).toBe(1);
+    expect(root.querySelectorAll('.exit-hole').length).toBe(1);
+    const ridge = root.querySelector('.exit-ridge') as SVGPathElement;
+    // 4 corner diagonals + 7 offsets × 4 comb ridges.
+    expect(ridge.getAttribute('d')?.split('M').length).toBe(1 + 4 + 28);
   });
 
   it('creates one rover element per rover with the right state', async () => {

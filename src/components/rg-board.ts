@@ -6,8 +6,10 @@
  * are <rg-rover> elements created imperatively (their count depends on the
  * puzzle) and reused across moves — only their positions change.
  *
- * The entry port (airlock) is fixed at the grid center and drawn as a red
- * landing pad — a plain cell that never stops a slide.
+ * The entry port (airlock) is fixed at the grid center and drawn as the
+ * physical board's stamped center tile: a red square with X diagonals to
+ * the corners, comb ridges in each triangular quadrant, and a pale center
+ * socket. It is a plain cell that never stops a slide.
  *
  * Events out: `rover-select` {roverId}, `move-request` {roverId, direction}.
  * Events in: none — the app owns the Game and feeds state via properties.
@@ -80,6 +82,38 @@ export function directionFromDelta(
   return dy > 0 ? 'south' : 'north';
 }
 
+/**
+ * Ridge pattern for the airlock tile, in cell-local units (0..1), echoing
+ * the stamped center tile of the physical board: four diagonal ridges from
+ * the center to the corners, and in each triangular quadrant a comb of
+ * parallel ridges clipped by the diagonals (verticals top/bottom,
+ * horizontals left/right). One path element holds every segment.
+ */
+function airlockRidgePath(): string {
+  const inner = 0.05;
+  const outer = 1 - inner;
+  const mid = 0.5;
+  const parts: string[] = [];
+  for (const [cx, cy] of [
+    [inner, inner],
+    [outer, inner],
+    [inner, outer],
+    [outer, outer],
+  ]) {
+    parts.push(`M${mid} ${mid}L${cx} ${cy}`);
+  }
+  for (const o of [0.15, 0.275, 0.4, 0.5, 0.6, 0.725, 0.85]) {
+    // The diagonals bound each comb: a ridge at offset `o` runs from the
+    // tile edge to the nearer diagonal, at distance min(o, 1 - o).
+    const reach = Math.min(o, 1 - o);
+    parts.push(`M${o} ${inner}L${o} ${reach}`);
+    parts.push(`M${o} ${outer}L${o} ${1 - reach}`);
+    parts.push(`M${inner} ${o}L${reach} ${o}`);
+    parts.push(`M${outer} ${o}L${1 - reach} ${o}`);
+  }
+  return parts.join('');
+}
+
 export class RgBoard extends Wrec {
   declare board: Board;
   declare selectedRoverId: number;
@@ -129,19 +163,31 @@ export class RgBoard extends Wrec {
       stroke-width: 0.045;
     }
 
-    /* The entry port: a red landing pad at the grid center. */
+    /* The entry port: the grid center cell is stamped like the physical
+       board's center tile — a red square with radiating ridges and a pale
+       center socket — so it reads as a target even before anything parks
+       on it. */
     .exit-cell {
       fill: var(--rg-exit-dim, #471a1e);
     }
 
-    .exit-core {
+    .exit-tile {
       fill: var(--rg-exit, #e5383b);
+    }
+
+    .exit-ridge {
+      fill: none;
+      stroke: var(--rg-exit-dim, #471a1e);
+      stroke-width: 0.045;
+    }
+
+    .exit-socket {
+      fill: #ffd9d9;
       opacity: 0.9;
     }
 
-    .exit-dot {
-      fill: #ffd9d9;
-      opacity: 0.9;
+    .exit-hole {
+      fill: var(--rg-exit-dim, #471a1e);
     }
 
     .layer {
@@ -280,24 +326,37 @@ export class RgBoard extends Wrec {
         cell.setAttribute('class', isExit ? 'cell exit-cell' : 'cell');
         svg.appendChild(cell);
         if (isExit) {
-          const core = document.createElementNS(SVG_NS, 'rect');
-          core.setAttribute('x', String(x + 0.18));
-          core.setAttribute('y', String(y + 0.18));
-          core.setAttribute('width', '0.64');
-          core.setAttribute('height', '0.64');
-          core.setAttribute('rx', '0.1');
-          core.setAttribute('class', 'exit-core');
-          svg.appendChild(core);
-          // Landing-pad marking: a light center dot so the red pad reads
-          // as a target, not as another red rover.
-          const dot = document.createElementNS(SVG_NS, 'rect');
-          dot.setAttribute('x', String(x + 0.42));
-          dot.setAttribute('y', String(y + 0.42));
-          dot.setAttribute('width', '0.16');
-          dot.setAttribute('height', '0.16');
-          dot.setAttribute('rx', '0.04');
-          dot.setAttribute('class', 'exit-dot');
-          svg.appendChild(dot);
+          // The stamped tile, drawn in cell-local coordinates inside a
+          // translated group: red tile, ridge comb, pale socket, dark hole.
+          const art = document.createElementNS(SVG_NS, 'g');
+          art.setAttribute('transform', `translate(${x} ${y})`);
+          const tile = document.createElementNS(SVG_NS, 'rect');
+          tile.setAttribute('x', '0.05');
+          tile.setAttribute('y', '0.05');
+          tile.setAttribute('width', '0.9');
+          tile.setAttribute('height', '0.9');
+          tile.setAttribute('rx', '0.06');
+          tile.setAttribute('class', 'exit-tile');
+          art.appendChild(tile);
+          const ridge = document.createElementNS(SVG_NS, 'path');
+          ridge.setAttribute('d', airlockRidgePath());
+          ridge.setAttribute('class', 'exit-ridge');
+          art.appendChild(ridge);
+          const socket = document.createElementNS(SVG_NS, 'rect');
+          socket.setAttribute('x', '0.35');
+          socket.setAttribute('y', '0.35');
+          socket.setAttribute('width', '0.3');
+          socket.setAttribute('height', '0.3');
+          socket.setAttribute('rx', '0.05');
+          socket.setAttribute('class', 'exit-socket');
+          art.appendChild(socket);
+          const hole = document.createElementNS(SVG_NS, 'circle');
+          hole.setAttribute('cx', '0.5');
+          hole.setAttribute('cy', '0.5');
+          hole.setAttribute('r', '0.07');
+          hole.setAttribute('class', 'exit-hole');
+          art.appendChild(hole);
+          svg.appendChild(art);
         }
       }
     }

@@ -413,6 +413,7 @@ run. **Depends on:** M2–M6.
 | 2026-12-21 | Bugfix    | **Rover sprites not vertically centered in their cells** — the support art's geometry bbox sat at 2..56 of the 64-unit viewBox (center 29 vs 32) while the flagship's was centered; shifted the support art down 3 units, verified in-browser (see centering note) |
 | 2026-12-21 | Feature   | **GitHub Pages deploy script** — `pnpm deploy:pages` typechecks, builds with the project-page base path, and force-pushes an orphan `gh-pages` branch holding `dist/` + `.nojekyll` from a temp clone; `DRY_RUN=1` stages without pushing (see deploy note) |
 | 2026-12-21 | Feature   | **Win dialog default action on Return** — opening the overlay focuses "Next puzzle" ("Play again" once the journey is complete), so the Return key activates it natively; verified in-browser (see win-dialog note) |
+| 2026-12-21 | Feature   | **Airlock redrawn as the physical board's stamped tile** — red square with X diagonals to the corners, comb ridges in each triangular quadrant, pale center socket with dark hole, modeled on the user's photo of a Lunar Lockout board (see airlock note) |
 
 ### Execution note (resolved 2026-12-20)
 
@@ -1246,6 +1247,17 @@ deferred one microtask because the overlay's `hidden` binding flushes after
 the callback when the change arrives inside a `batchSet`. Verified in a real
 browser: dialog open → shadow-root activeElement is the Next puzzle button;
 pressing Enter deals the next puzzle.
+
+### Design change note (2026-12-21): airlock stamped-tile graphic
+
+User supplied a photo of a physical Lunar Lockout board and asked for the
+airlock to match its center tile. `rg-board` now draws the port cell as a
+red square tile (`.exit-tile`) stamped with a ridge comb (`.exit-ridge`,
+one SVG path): four diagonal ridges from center to corners plus, in each
+triangular quadrant, seven parallel ridges clipped by the diagonals
+(verticals top/bottom, horizontals left/right). A pale socket (`.exit-socket`)
+with a dark hole (`.exit-hole`) replaces the old center dot, keeping the pad
+readable as a target when empty. Verified in-browser against the photo.
 
 ### Deviations from the original plan
 
