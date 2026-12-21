@@ -29,7 +29,7 @@
     {
       "action": "external_directory",
       "resource": "*",
-      "effect": "deny"
+      "effect": "allow"
     }
   ]
 }
