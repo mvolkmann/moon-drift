@@ -23,7 +23,7 @@
 import { type Direction, type Puzzle } from '../engine/types';
 import { Game } from '../engine/game';
 import { PUZZLES, loadPuzzle } from '../data/collection';
-import { fileToDataUrl, importPhotoFromDataUrl } from '../import/photo';
+import { importPhotoFromDataUrl, normalizePhoto } from '../import/photo';
 import {
   JOURNEY_SIZE,
   generateJourneyPuzzle,
@@ -473,7 +473,9 @@ export class RgApp extends Wrec {
       button.disabled = true;
     }
     try {
-      const dataUrl = await fileToDataUrl(file);
+      // Re-encode first: raw uploads (HEIC, huge photos) can make the
+      // vision server reject the request with a 400.
+      const dataUrl = await normalizePhoto(file);
       this.setImportStatus('Transcribing with the local vision model…', false);
       const outcome = await importPhotoFromDataUrl(dataUrl);
       if (!outcome.ok) {

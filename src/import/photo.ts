@@ -10,8 +10,9 @@
  * schema-validates the layout, and solves it for par. Anything the model
  * gets wrong surfaces as a readable error instead of a broken board.
  *
- * Pure pieces (`extractJson`, `puzzleFromTokens`) are exported for tests;
- * `importPhotoFromDataUrl` takes an injectable `fetch` for the same reason.
+ * Pure pieces (`extractJson`, `puzzleFromTokens`, `fitWithin`) are exported
+ * for tests; `importPhotoFromDataUrl` takes an injectable `fetch` and
+ * `normalizePhoto` injectable decode/encode steps for the same reason.
  */
 
 import { validatePuzzle } from '../data/schema';
@@ -197,12 +198,93 @@ export async function importPhotoFromDataUrl(
   return { ok: true, puzzle: built.puzzle, par: result.solution.length };
 }
 
-/** Read a picked file as a data URL for the vision request. */
-export function fileToDataUrl(file: File): Promise<string> {
+/**
+ * The server caps image sides (`max_image_side_length`); match it so the
+ * upload never carries more pixels than the model will use anyway.
+ */
+export const MAX_UPLOAD_SIDE = 2048;
+
+/** Scale (width, height) so the longest side fits within maxSide. */
+export function fitWithin(
+  maxSide: number,
+  width: number,
+  height: number,
+): { width: number; height: number } {
+  const longest = Math.max(width, height);
+  if (longest <= maxSide) {
+    return { width, height };
+  }
+  const scale = maxSide / longest;
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+export interface NormalizePhotoDeps {
+  /** Injectable for tests; defaults to a browser `<img>` decode. */
+  loadImage?: (file: File) => Promise<HTMLImageElement>;
+  /** Injectable for tests; defaults to canvas JPEG re-encoding. */
+  encode?: (
+    image: HTMLImageElement,
+    target: { width: number; height: number },
+  ) => string;
+}
+
+/**
+ * Re-encode a picked photo into a data URL the vision server can decode.
+ * The browser decodes whatever it supports (Safari reads HEIC too), the
+ * canvas re-encodes to a universally readable JPEG, and the longest side is
+ * capped at MAX_UPLOAD_SIDE — sending the raw bytes of, say, an iPhone
+ * HEIC photo makes the server answer 400 "Could not process image".
+ * Browsers that cannot decode the file surface a readable error instead.
+ */
+export async function normalizePhoto(
+  file: File,
+  deps: NormalizePhotoDeps = {},
+): Promise<string> {
+  const loadImage = deps.loadImage ?? decodeWithImage;
+  const encode = deps.encode ?? encodeToJpeg;
+  const image = await loadImage(file);
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  return encode(image, fitWithin(MAX_UPLOAD_SIDE, width, height));
+}
+
+function decodeWithImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error ?? new Error('file read failed'));
-    reader.readAsDataURL(file);
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(image);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(
+        new Error(
+          `this browser cannot decode that photo (${file.type || 'unknown type'}); try a PNG or JPEG`,
+        ),
+      );
+    };
+    image.src = url;
   });
+}
+
+function encodeToJpeg(
+  image: HTMLImageElement,
+  target: { width: number; height: number },
+): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = target.width;
+  canvas.height = target.height;
+  const ctx = canvas.getContext('2d');
+  if (ctx === null) {
+    throw new Error('this browser cannot re-encode images (no canvas 2d)');
+  }
+  // JPEG has no alpha: start from white so transparency never turns black.
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(image, 0, 0, target.width, target.height);
+  return canvas.toDataURL('image/jpeg', 0.92);
 }

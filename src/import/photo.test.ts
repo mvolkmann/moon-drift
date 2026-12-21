@@ -6,8 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractJson,
-  fileToDataUrl,
+  fitWithin,
   importPhotoFromDataUrl,
+  normalizePhoto,
   puzzleFromTokens,
 } from './photo';
 
@@ -123,12 +124,42 @@ describe('importPhotoFromDataUrl', () => {
   });
 });
 
-describe('fileToDataUrl', () => {
-  it('reads a File as a data URL', async () => {
-    const file = new File([new Uint8Array([1, 2, 3])], 'x.png', {
-      type: 'image/png',
+describe('fitWithin', () => {
+  it('leaves small images alone and caps the longest side', () => {
+    expect(fitWithin(2048, 1000, 500)).toEqual({ width: 1000, height: 500 });
+    expect(fitWithin(2048, 4032, 3024)).toEqual({ width: 2048, height: 1536 });
+    expect(fitWithin(2048, 3024, 4032)).toEqual({ width: 1536, height: 2048 });
+  });
+});
+
+describe('normalizePhoto', () => {
+  const heic = new File([new Uint8Array([1, 2, 3])], 'x.heic', {
+    type: 'image/heic',
+  });
+
+  it('re-encodes the decoded photo to a JPEG, downscaled', async () => {
+    let target: { width: number; height: number } | null = null;
+    const url = await normalizePhoto(heic, {
+      loadImage: async () =>
+        ({ naturalWidth: 4032, naturalHeight: 3024 }) as HTMLImageElement,
+      encode: (_image, t) => {
+        target = t;
+        return 'data:image/jpeg;base64,abc';
+      },
     });
-    const dataUrl = await fileToDataUrl(file);
-    expect(dataUrl.startsWith('data:image/png;base64,')).toBe(true);
+    expect(url).toBe('data:image/jpeg;base64,abc');
+    expect(target).toEqual({ width: 2048, height: 1536 });
+  });
+
+  it('surfaces a readable error when the browser cannot decode the file', async () => {
+    await expect(
+      normalizePhoto(heic, {
+        loadImage: async () => {
+          throw new Error(
+            'this browser cannot decode that photo (image/heic); try a PNG or JPEG',
+          );
+        },
+      }),
+    ).rejects.toThrow('cannot decode');
   });
 });
