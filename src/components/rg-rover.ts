@@ -16,6 +16,11 @@
  * Colours are identity (data), not theme: the component derives them from
  * `(roverId, flagship)` and applies them as inline `--rg-*` custom
  * properties, mirroring the `--rg-x/--rg-y` positioning pattern.
+ *
+ * Both art variants keep their geometry bbox centered on the viewBox
+ * center (32): the support sprite's bbox is 5..59, the flagship's 5..59,
+ * so each rover sits vertically centered in its cell (user-reported:
+ * the support art used to sit high, bbox 2..56).
  */
 
 import { css, html, Wrec } from 'wrec';
@@ -197,13 +202,13 @@ export class RgRover extends Wrec {
       onClick="this.dispatch('rover-pick', { roverId: this.roverId })"
     >
       <svg class="std-art" viewBox="0 0 64 64" aria-hidden="true">
-        <line class="antenna" x1="32" y1="14" x2="32" y2="6"></line>
-        <circle class="beacon" cx="32" cy="5" r="3"></circle>
-        <rect class="tread" x="13" y="45" width="15" height="11" rx="4"></rect>
-        <rect class="tread" x="36" y="45" width="15" height="11" rx="4"></rect>
-        <rect class="body" x="11" y="14" width="42" height="33" rx="9"></rect>
-        <circle class="eye" cx="32" cy="29" r="8"></circle>
-        <circle class="pupil" cx="32" cy="29" r="3.5"></circle>
+        <line class="antenna" x1="32" y1="17" x2="32" y2="9"></line>
+        <circle class="beacon" cx="32" cy="8" r="3"></circle>
+        <rect class="tread" x="13" y="48" width="15" height="11" rx="4"></rect>
+        <rect class="tread" x="36" y="48" width="15" height="11" rx="4"></rect>
+        <rect class="body" x="11" y="17" width="42" height="33" rx="9"></rect>
+        <circle class="eye" cx="32" cy="32" r="8"></circle>
+        <circle class="pupil" cx="32" cy="32" r="3.5"></circle>
       </svg>
       <svg class="flag-art" viewBox="0 0 64 64" aria-hidden="true">
         <rect class="fin" x="3" y="25" width="8" height="14" rx="4"></rect>
