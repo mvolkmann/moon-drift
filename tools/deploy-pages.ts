@@ -5,8 +5,9 @@
  * repo name; override with `PAGES_BASE`), clone the repo into a temp dir,
  * create an orphan `gh-pages` branch there holding only `dist/` plus
  * `.nojekyll`, and force-push it. The main working tree is never touched.
- * If the `gh` CLI is available it also best-effort points Pages at the
- * branch (already-enabled repos are skipped).
+ * If the `gh` CLI is installed *and signed in* it also best-effort points
+ * Pages at the branch (already-enabled repos are skipped); otherwise that
+ * optional step is skipped with a note.
  *
  * Usage:
  *   pnpm deploy
@@ -32,6 +33,16 @@ function run(cmd: string, args: string[]): string {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'inherit'],
   }).trim();
+}
+
+/** True when the `gh` CLI is installed and signed in. */
+function ghAuthenticated(): boolean {
+  try {
+    execFileSync('gh', ['auth', 'status'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function main(): Promise<number> {
@@ -98,21 +109,29 @@ async function main(): Promise<number> {
     git(['push', '--force', '--quiet', 'origin', 'gh-pages'], tmp);
     console.log('deploy: pushed gh-pages');
 
-    // Best effort: point GitHub Pages at the branch. A 409 (already
-    // configured) or a missing `gh` is fine — the push is what matters.
-    try {
-      run('gh', [
-        'api',
-        '-X',
-        'POST',
-        `repos/${owner}/${repo}/pages`,
-        '-f',
-        'source[branch]=gh-pages',
-        '-f',
-        'build_type=legacy',
-      ]);
-    } catch {
-      // Pages already enabled, or gh unavailable — ignore.
+    // Best effort: point GitHub Pages at the branch. This needs a signed-in
+    // `gh` CLI; without one the step is skipped with a note instead of
+    // leaking gh's 401 (the push above is what actually deploys). A 409
+    // (already configured) is fine — the push is what matters.
+    if (!ghAuthenticated()) {
+      console.log(
+        'deploy: gh CLI not authenticated — skipping the Pages enablement step; the branch is pushed (run `gh auth login` to enable it)',
+      );
+    } else {
+      try {
+        run('gh', [
+          'api',
+          '-X',
+          'POST',
+          `repos/${owner}/${repo}/pages`,
+          '-f',
+          'source[branch]=gh-pages',
+          '-f',
+          'build_type=legacy',
+        ]);
+      } catch {
+        // Pages already enabled (409) or an API hiccup — ignore.
+      }
     }
     console.log(
       `deploy: site at https://${owner}.github.io/${repo}/`,
