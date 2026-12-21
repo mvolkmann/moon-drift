@@ -1,0 +1,30 @@
+/* Global page styles for Moon Drift. Component styles live in the wrec
+   components' shadow roots; only page-level chrome lives here. */
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(1200px 800px at 50% -10%, #131c2e 0%, #0b0e14 55%);
+  color: #d9e2ec;
+  font-family:
+    ui-monospace,
+    'SF Mono',
+    'Cascadia Code',
+    'JetBrains Mono',
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+#app {
+  box-sizing: border-box;
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 12px;
+}

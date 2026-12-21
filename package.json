@@ -1,0 +1,34 @@
+{
+  "name": "moon-drift",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Moon Drift — an original sliding-robot logic puzzle inspired by Lunar Lockout",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "solve": "tsx src/dev/solver-cli.ts",
+    "generate": "tsx tools/generate.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^26.6.12",
+    "eslint": "^9.17.0",
+    "happy-dom": "^21.0.4",
+    "prettier": "^3.4.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  },
+  "dependencies": {
+    "wrec": "^1.0.3"
+  }
+}
