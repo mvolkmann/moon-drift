@@ -65,10 +65,6 @@ export class RgHud extends Wrec {
       opacity: 0.4;
       cursor: default;
     }
-
-    button:not(:disabled):hover {
-      border-color: var(--rg-exit, #e5383b);
-    }
   `;
 
   static html = html`

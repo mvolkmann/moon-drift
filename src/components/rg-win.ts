@@ -100,10 +100,6 @@ export class RgWin extends Wrec {
       cursor: pointer;
     }
 
-    .actions button:hover {
-      border-color: var(--rg-exit, #e5383b);
-    }
-
     .complete {
       margin: 16px 0 0;
       text-align: center;
