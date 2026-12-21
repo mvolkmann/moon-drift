@@ -4,7 +4,7 @@
  * Pipeline per puzzle:
  * 1. The seeded RNG proposes a random starting layout — shuffled distinct
  *    cells for the rovers, the first of which is the flagship. The entry
- *    port is fixed at the grid centre and always starts empty: the port
+ *    port is fixed at the grid center and always starts empty: the port
  *    cell is excluded from the candidate pool entirely (schema rule).
  * 2. The solver computes the optimal length; unsolvable candidates
  *    (`exhausted`) and truncated searches (`node-limit`/`depth-limit`) are
@@ -127,7 +127,7 @@ export interface CandidateLayout {
 /**
  * Propose one random candidate layout: `roverCount` distinct cells,
  * shuffled, the first of which is the flagship. The entry port is fixed at
- * the grid centre and always starts empty — the port cell is excluded from
+ * the grid center and always starts empty — the port cell is excluded from
  * the pool, so no rover (flagship or support) can begin on it and the
  * layout can never violate the schema's entry-port rule.
  */

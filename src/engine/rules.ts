@@ -8,7 +8,7 @@
  *   rest on the cell just before the blocker. One slide counts as one move.
  * - Nothing else stops a rover. An unblocked slide jets off the grid and
  *   the move is illegal — the board edge is not a wall.
- * - The entry port (airlock, fixed at the grid centre) is a plain cell for
+ * - The entry port (airlock, fixed at the grid center) is a plain cell for
  *   every rover: slides jet over it. The goal rover wins only by coming to
  *   rest on it, which requires another rover immediately beyond it.
  *

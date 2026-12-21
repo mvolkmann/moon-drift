@@ -6,7 +6,7 @@
  * are <rg-rover> elements created imperatively (their count depends on the
  * puzzle) and reused across moves — only their positions change.
  *
- * The entry port (airlock) is fixed at the grid centre and drawn as a red
+ * The entry port (airlock) is fixed at the grid center and drawn as a red
  * landing pad — a plain cell that never stops a slide.
  *
  * Events out: `rover-select` {roverId}, `move-request` {roverId, direction}.
@@ -129,7 +129,7 @@ export class RgBoard extends Wrec {
       stroke-width: 0.045;
     }
 
-    /* The entry port: a red landing pad at the grid centre. */
+    /* The entry port: a red landing pad at the grid center. */
     .exit-cell {
       fill: var(--rg-exit-dim, #471a1e);
     }
@@ -288,7 +288,7 @@ export class RgBoard extends Wrec {
           core.setAttribute('rx', '0.1');
           core.setAttribute('class', 'exit-core');
           svg.appendChild(core);
-          // Landing-pad marking: a light centre dot so the red pad reads
+          // Landing-pad marking: a light center dot so the red pad reads
           // as a target, not as another red rover.
           const dot = document.createElementNS(SVG_NS, 'rect');
           dot.setAttribute('x', String(x + 0.42));

@@ -119,8 +119,8 @@ describe('rg-board', () => {
     const el = await mountedBoard(createBoard(dashPuzzle));
     const root = el.shadowRoot!;
     expect(root.querySelectorAll('.cell').length).toBe(25);
-    // The port is fixed at the grid centre (2,2): one landing-pad cell,
-    // its red core, and its centre dot.
+    // The port is fixed at the grid center (2,2): one landing-pad cell,
+    // its red core, and its center dot.
     expect(root.querySelectorAll('.exit-cell').length).toBe(1);
     expect(root.querySelectorAll('.exit-core').length).toBe(1);
     expect(root.querySelectorAll('.exit-dot').length).toBe(1);

@@ -2,7 +2,7 @@
 
 A sliding-robot logic puzzle for the browser. Guide the **red goal rover**
 across the lunar grid and bring it to rest on the **red airlock** at the
-grid's centre — using the other robots as blockers.
+grid's center — using the other robots as blockers.
 
 Every move is a *slide*: a rover rockets in one direction until another
 rover stops it. Nothing stops it, it jets off the landing grid into space
@@ -50,7 +50,7 @@ collection.
 
 ## Rules
 
-- The board is a 5×5 grid; the airlock is fixed at the centre cell (2,2).
+- The board is a 5×5 grid; the airlock is fixed at the center cell (2,2).
 - A slide travels in a straight line and stops **only** when it hits
   another rover — landing on the cell just before it.
 - A slide with no blocker in its path leaves the grid: that move is

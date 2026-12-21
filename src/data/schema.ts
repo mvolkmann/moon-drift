@@ -64,12 +64,12 @@ export function validatePuzzle(input: unknown): ValidationResult<Puzzle> {
     errors.push(`grid must be ${BOARD_WIDTH}x${BOARD_HEIGHT}`);
   }
 
-  // The entry port is fixed at the grid centre; puzzle data no longer
+  // The entry port is fixed at the grid center; puzzle data no longer
   // carries an exit cell. Flag stale files instead of silently ignoring
   // them.
   if ('exit' in input) {
     errors.push(
-      'exit is not part of the puzzle schema — the entry port is fixed at the grid centre',
+      'exit is not part of the puzzle schema — the entry port is fixed at the grid center',
     );
   }
 
@@ -114,7 +114,7 @@ export function validatePuzzle(input: unknown): ValidationResult<Puzzle> {
       }
 
       // Rovers may start anywhere, including on the entry port (grid
-      // centre) — an already-won board is rejected downstream by the
+      // center) — an already-won board is rejected downstream by the
       // solver, not by the schema.
 
       const cellKey = y * BOARD_WIDTH + x;

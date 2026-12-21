@@ -23,7 +23,7 @@ export interface Cell {
 }
 
 /**
- * The entry port ("airlock") — fixed at the centre of the grid, as in the
+ * The entry port ("airlock") — fixed at the center of the grid, as in the
  * Binary Arts / ThinkFun original. A plain cell for every rover: slides
  * jet over it, and the goal rover wins only by coming to rest on it
  * (another rover must block the slide just beyond it).

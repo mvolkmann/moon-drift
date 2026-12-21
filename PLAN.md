@@ -15,7 +15,7 @@ built as an original game with original artwork and puzzle layouts.
 > another rover blocks its slide** (it rests one cell short of the blocker);
 > an unblocked slide **jets off the grid** and the move is illegal — the
 > board edge is not a wall. The **airlock (entry port) is fixed at the grid
-> centre (2,2)** and is a plain cell that stops nobody; the goal rover wins
+> center (2,2)** and is a plain cell that stops nobody; the goal rover wins
 > only by coming to rest on it. Engine, schema, solver, generator, tests,
 > and the tycho-04 anchor were all re-derived under the corrected rules;
 > the pre-correction M5 calibration data is invalid (see the M5 rules-
@@ -37,7 +37,7 @@ built as an original game with original artwork and puzzle layouts.
   and the move is illegal (the board edge is not a wall). The puzzle is
   about arranging those stops.
 - **Objective:** bring the red goal rover to rest on the **airlock pad**
-  (the entry port), fixed at the grid centre (2,2) as in the physical game.
+  (the entry port), fixed at the grid center (2,2) as in the physical game.
   The airlock always **starts empty** — no rover begins on the pad — and the
   pad is a plain cell for every rover (slides jet over it), so winning
   requires another rover parked immediately beyond it.
@@ -154,7 +154,7 @@ lunar-lockout/
   }
   ```
 
-  There is no `exit` field: the entry port is fixed at the grid centre
+  There is no `exit` field: the entry port is fixed at the grid center
   (the schema rejects stale files that still carry one). **No rover may
   start on the port** — the airlock always begins empty; rovers may come
   to rest on it mid-game (that is how the game is won). A schema validator
@@ -193,7 +193,7 @@ lunar-lockout/
 - Visited detection via `Set<number>`; queue holds `{state, parentId,
   move}` so an optimal move sequence is reconstructed on success.
 - Success test: a move brings the flagship to rest on the entry port
-  (grid centre), which requires another rover parked immediately beyond it.
+  (grid center), which requires another rover parked immediately beyond it.
 - **Search limits:** configurable max explored nodes and max depth; on
   exhaustion the solver returns `{ status: 'limit-reached' }` — used by
   the generator to reject puzzles that are too hard to validate.
@@ -238,7 +238,7 @@ unit-testable without generating anything.
 ### 4.6 Generator (`generator/`)
 
 - Seed-driven pipeline: seeded RNG proposes random legal starting states
-  (shuffled distinct rover cells; the centre entry-port cell is excluded
+  (shuffled distinct rover cells; the center entry-port cell is excluded
   from the pool entirely, so no rover — flagship or support — starts on
   the airlock), the solver computes the optimal length, the difficulty
   scorer classifies it; candidates are kept or rejected to fill the target
@@ -393,7 +393,7 @@ run. **Depends on:** M2–M6.
 | 2026-12-20 | Design    | **tycho-04 redesigned** — airlock moved from (4,2) to the center of row 3 (2,2); rover 4 relocated to (2,3); par 2 → 3, optimal `[north, east, south]` (see design change note) |
 | 2026-12-20 | M5        | **Complete** — seeded generator + difficulty scorer + `pnpm generate` CLI; §4.5 tier bands recalibrated from measured par distributions; M3's "no unsolvable puzzles" finding corrected (see M5 note) |
 | 2026-12-20 | Design    | **Rover cast model clarified** — red goal rover (flagship) + orange/green/purple/yellow/blue support robots keyed by rover id; puzzles field any subset; fixed latent wrec reflection bug (flagship hex art never rendered in the real app) (see design change note) |
-| 2026-12-20 | Design    | **Movement rules corrected** — the real Lunar Lockout rules: slides only stop when blocked by another rover; unblocked slides jet off the grid; airlock fixed at centre (2,2), red; engine/schema/solver/generator/UI/tests re-derived; tycho-04 redesigned; M5 calibration re-measured (see rules-correction note) |
+| 2026-12-20 | Design    | **Movement rules corrected** — the real Lunar Lockout rules: slides only stop when blocked by another rover; unblocked slides jet off the grid; airlock fixed at center (2,2), red; engine/schema/solver/generator/UI/tests re-derived; tycho-04 redesigned; M5 calibration re-measured (see rules-correction note) |
 | 2026-12-20 | Design    | **Renamed to Moon Drift** — working title REGOLITH retired; title applied across index.html, wordmark, package metadata, docs |
 | 2026-12-20 | Design    | **Airlock starts empty** — no rover may begin on the entry port; schema rejects any rover on the port, generator excludes the port cell; tycho-04 redesigned (par 3, `[r1:N, r2:E, r0:N]`) (see airlock-starts-empty note) |
 | 2026-12-20 | Bugfix    | **Rovers not hit-testable** — `pointer-events: none` on the rover layer was never opted back in, so real taps fell through rovers onto the grid; fixed with a layer opt-in (+ `touch-action: none` for mobile drags) and a stylesheet regression guard (see airlock-starts-empty note) |
@@ -763,7 +763,7 @@ What changed:
   flagship-at-rest-on-the-port. A stalemate (a rover with no blocker in any
   direction) is now a common dead end, not a curiosity.
 - **Schema:** `exit` is rejected as a stale field; the flagship may not
-  start on the centre port; support rovers may occupy it (plain cell).
+  start on the center port; support rovers may occupy it (plain cell).
   *(Superseded the same day — see the airlock-starts-empty note: no rover
   may start on the port.)*
 - **tycho-04 redesigned:** the old layout is provably unsolvable under the
@@ -783,8 +783,8 @@ What changed:
   the par bands are 1–2 / 3–4 / 5–6 / >6 (plus the coordination disjunct).
   Generation stays fast: frozen rovers keep state spaces small (< 25
   attempts per accepted puzzle on the pinned seeds).
-- **UI:** the airlock renders as a **red landing pad** at the centre
-  (dim red cell, red core, light centre dot) to match the ThinkFun board;
+- **UI:** the airlock renders as a **red landing pad** at the center
+  (dim red cell, red core, light center dot) to match the ThinkFun board;
   destination markers and rover beacons moved to their own amber tokens
   (`--rg-marker`, `--rg-beacon`) so the red pad stays the only red square.
   Help text describes the jet-off rules.
@@ -1123,7 +1123,7 @@ directly.
 
 - **The card** is "Lunar Lockout" #23 (ADVANCED). Its five tiles map 1:1 onto
   the rover cast — red flagship at (1,4), orange (1,0), green (0,1), purple
-  (3,1), yellow **(4,3)** — and the card's radial centre tile is the fixed
+  (3,1), yellow **(4,3)** — and the card's radial center tile is the fixed
   airlock at (2,2), confirming the transcription. (The first manual read
   placed yellow at (3,3); the in-app vision import plus a crop-and-view pixel
   check later proved (4,3) correct — see the correction below.)
@@ -1165,7 +1165,7 @@ User request: *"add a button that can be clicked to upload an image of a
 puzzle to be loaded."*
 
 - **`src/import/photo.ts`** — the transcription pipeline: a system prompt
-  pins the 5×5 contract (centre tile is the airlock, 0-based coords, JSON
+  pins the 5×5 contract (center tile is the airlock, 0-based coords, JSON
   only), `extractJson` tolerates fences/prose, `puzzleFromTokens` maps
   colour names onto the rover cast (red = flagship id 0) and re-validates
   through `validatePuzzle`, then `solve()` proves solvability and yields

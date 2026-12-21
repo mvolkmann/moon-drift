@@ -79,7 +79,7 @@ describe('validatePuzzle', () => {
     expectInvalid(missing);
   });
 
-  it('rejects a stale exit field — the entry port is fixed at the grid centre', () => {
+  it('rejects a stale exit field — the entry port is fixed at the grid center', () => {
     const puzzle = validPuzzle();
     puzzle.exit = { x: 4, y: 2 };
     expect(expectInvalid(puzzle).some((e) => e.includes('exit'))).toBe(true);
@@ -136,7 +136,7 @@ describe('validatePuzzle', () => {
     expect(expectInvalid(two).some((e) => e.includes('flagship'))).toBe(true);
   });
 
-  it('accepts a flagship starting on the entry port (grid centre)', () => {
+  it('accepts a flagship starting on the entry port (grid center)', () => {
     // Rovers may start anywhere; an already-won board is the solver's
     // problem (status 'already-won'), not a schema violation.
     const puzzle = validPuzzle();
@@ -147,7 +147,7 @@ describe('validatePuzzle', () => {
     expect(validatePuzzle(puzzle).ok).toBe(true);
   });
 
-  it('accepts a support rover starting on the entry port (grid centre)', () => {
+  it('accepts a support rover starting on the entry port (grid center)', () => {
     const puzzle = validPuzzle();
     puzzle.rovers = [
       { id: 0, x: 1, y: 1, flagship: true },
