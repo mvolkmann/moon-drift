@@ -299,11 +299,12 @@ describe('rg-app', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(app.moveCount).toBe(0);
 
-    // Tab selects the first rover; ArrowRight moves it east, stopping at
-    // (3,3) against purple at (4,3).
+    // Tab selects the topmost rover — yellow at (3,0) on tycho-04;
+    // ArrowDown slides it south, stopping at (3,1) against orange at (3,2).
+    // (East would jet off the grid: row 0 is empty beyond the rover.)
     press(app, 'Tab');
-    await until(() => app.selectedRoverId === 0);
-    press(app, 'ArrowRight');
+    await until(() => app.selectedRoverId === 4);
+    press(app, 'ArrowDown');
     await until(() => app.moveCount === 1);
 
     // Z undoes, Y redoes.
@@ -322,13 +323,53 @@ describe('rg-app', () => {
     press(app, 'r');
     await until(() => app.moveCount === 0 && app.selectedRoverId === -1);
 
-    // Tab cycles through rovers in id order; Escape deselects.
+    // After a deselect Tab returns to the top of the board; the next Tab
+    // cycles in roster order (rover 4 wraps to rover 0). Escape deselects.
+    press(app, 'Tab');
+    await until(() => app.selectedRoverId === 4);
     press(app, 'Tab');
     await until(() => app.selectedRoverId === 0);
-    press(app, 'Tab');
-    await until(() => app.selectedRoverId === 1);
     press(app, 'Escape');
     await until(() => app.selectedRoverId === -1);
+  });
+
+  it('keeps the selection clear on a new puzzle and Tabs to the topmost rover', async () => {
+    const app = await mountedApp();
+    await loadTycho04(app);
+    const boardRoot = appBoardRoot(app);
+
+    // Solve tycho-04's three-move chain to reach the win overlay.
+    await selectRover(app, 1);
+    await until(() => boardRoot.querySelectorAll('.marker').length === 1);
+    marker(boardRoot, 'north').click();
+    await until(() => app.moveCount === 1);
+    await selectRover(app, 2);
+    await until(() => boardRoot.querySelectorAll('.marker').length === 1);
+    marker(boardRoot, 'east').click();
+    await until(() => app.moveCount === 2);
+    await selectRover(app, 0);
+    await until(() => boardRoot.querySelectorAll('.marker').length === 2);
+    marker(boardRoot, 'north').click();
+    await until(() => app.isWon);
+
+    // "Next puzzle" deals a fresh board: nothing is selected on it.
+    const winRoot = app.shadowRoot!.querySelector('rg-win')!.shadowRoot!;
+    const next = Array.from(
+      winRoot.querySelectorAll('button'),
+    )[1] as HTMLButtonElement;
+    next.click();
+    await until(() => app.moveCount === 0 && !app.isWon);
+    await until(() => app.selectedRoverId === -1);
+
+    // One Tab press focuses the topmost rover of the new board.
+    const rovers = Array.from(
+      boardRoot.querySelectorAll('rg-rover'),
+    ) as RoverElement[];
+    const topmost = [...rovers].sort(
+      (a, b) => a.y - b.y || a.x - b.x,
+    )[0].roverId;
+    press(app, 'Tab');
+    await until(() => app.selectedRoverId === topmost);
   });
 
   it('highlights the optimal first move as a hint', async () => {
@@ -358,9 +399,11 @@ describe('rg-app', () => {
   it('drives undo and restart through the HUD buttons', async () => {
     const app = await mountedApp();
     await loadTycho04(app);
+    // Tab selects the topmost rover (yellow at (3,0) on tycho-04); south
+    // stops it at (3,1) against orange at (3,2).
     press(app, 'Tab');
-    await until(() => app.selectedRoverId === 0);
-    press(app, 'ArrowRight');
+    await until(() => app.selectedRoverId === 4);
+    press(app, 'ArrowDown');
     await until(() => app.moveCount === 1);
 
     const hud = app.shadowRoot!.querySelector('rg-hud')!.shadowRoot!;

@@ -4,9 +4,11 @@
  * - Feeds board/HUD/win state to children via declarative property bindings.
  * - Handles `rover-select`, `move-request`, `hud-action`, `restart-request`,
  *   `next-puzzle-request`.
- * - Keyboard controls: arrows move the selected rover, Tab cycles rovers,
- *   Z/Y (and Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z) undo/redo, H hint, R restart,
- *   Escape deselects.
+ * - Keyboard controls: arrows move the selected rover, the first Tab
+ *   selects the topmost rover and later Tabs cycle, Z/Y (and Cmd/Ctrl+Z,
+ *   Shift+Cmd/Ctrl+Z) undo/redo, H hint, R restart, Escape deselects.
+ *   Shortcuts listen on `document` so they work even when focus rests on
+ *   the page body (e.g. right after the win overlay closes).
  * - Hints run the solver from the current board and highlight the first
  *   move of the optimal continuation (cleared on any state change).
  * - The app opens with a random beginner puzzle; the puzzle picker dropdown
@@ -231,16 +233,21 @@ export class RgApp extends Wrec {
         Tap a rover, then a highlighted pad, or drag a rover toward its
         destination. Rovers slide until another rover blocks them. An
         unblocked slide jets off the grid. Park the red goal rover on the
-        red airlock at the center. Keys: arrows move · Tab cycles rovers ·
-        Z undo · Y redo · H hint · R restart · Enter takes the win dialog's
-        default action.
+        red airlock at the center. Keys: arrows move · Tab selects rovers
+        (topmost first) · Z undo · Y redo · H hint · R restart · Enter takes
+        the win dialog's default action.
       </p>
     </div>
   `;
 
   ready(): void {
     this.buildPicker();
-    this.addEventListener('keydown', this.handleKey);
+    // Game shortcuts listen on `document`, not on this element: after the
+    // win overlay closes — or after any interaction that leaves focus on the
+    // page body — the keydown target sits outside this shadow tree, so a
+    // host listener would never see it. Real keydown events bubble to
+    // document from wherever focus rests.
+    document.addEventListener('keydown', this.handleKey);
     // Child components dispatch composed, bubbling events; wiring them here
     // keeps the handlers visible to the type checker (template `on*`
     // attributes are string expressions TS cannot see).
@@ -277,7 +284,7 @@ export class RgApp extends Wrec {
   disconnectedCallback(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
-    this.removeEventListener('keydown', this.handleKey);
+    document.removeEventListener('keydown', this.handleKey);
     this.removeEventListener('hud-action', this.handleHudAction);
     this.removeEventListener('rover-select', this.handleRoverSelect);
     this.removeEventListener('move-request', this.handleMoveRequest);
@@ -564,6 +571,11 @@ export class RgApp extends Wrec {
       return;
     }
     const key = event.key;
+    // Modifier chords other than undo/redo belong to the browser (Ctrl+R
+    // reloads, Cmd+T opens a tab) — leave them alone.
+    if ((event.metaKey || event.ctrlKey) && key.toLowerCase() !== 'z') {
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && key.toLowerCase() === 'z') {
       event.preventDefault();
       if (event.shiftKey) {
@@ -638,12 +650,19 @@ export class RgApp extends Wrec {
     const current = rovers.findIndex(
       (rover) => rover.id === game.selectedRoverId,
     );
-    const next =
-      current === -1
-        ? delta > 0
-          ? 0
-          : rovers.length - 1
-        : (current + delta + rovers.length) % rovers.length;
+    if (current === -1) {
+      // Nothing selected: the first Tab lands on the top of the board
+      // (Shift+Tab on the bottom) rather than the roster head, so keyboard
+      // focus starts where the eye does.
+      const byPosition = [...rovers].sort(
+        (a, b) => a.y - b.y || a.x - b.x,
+      );
+      const start =
+        delta > 0 ? byPosition[0] : byPosition[byPosition.length - 1];
+      game.select(start.id);
+      return;
+    }
+    const next = (current + delta + rovers.length) % rovers.length;
     game.select(rovers[next].id);
   }
 
