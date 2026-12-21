@@ -411,7 +411,7 @@ run. **Depends on:** M2–M6.
 | 2026-12-21 | Bugfix    | **Photo import 400 on HEIC uploads** — the vision server answered 400 "Could not process image" for raw uploads it cannot decode (iPhone HEIC); photos are now re-encoded client-side (browser decode → canvas JPEG, longest side capped at 2048) before upload (see photo-import note) |
 | 2026-12-21 | Bugfix    | **Photo import "no transcription" on reasoning-heavy photos** — the reasoning model can spend the whole 1024-token cap thinking (finish_reason=length, empty content); the cap rose to 8192 and token exhaustion now reports as its own message (see photo-import note) |
 | 2026-12-21 | Bugfix    | **Rover sprites not vertically centered in their cells** — the support art's geometry bbox sat at 2..56 of the 64-unit viewBox (center 29 vs 32) while the flagship's was centered; shifted the support art down 3 units, verified in-browser (see centering note) |
-| 2026-12-21 | Feature   | **GitHub Pages deploy script** — `pnpm deploy:pages` typechecks, builds with the project-page base path, and force-pushes an orphan `gh-pages` branch holding `dist/` + `.nojekyll` from a temp clone; `DRY_RUN=1` stages without pushing (see deploy note) |
+| 2026-12-21 | Feature   | **GitHub Pages deploy script** — `pnpm deploy` typechecks, builds with the project-page base path, and force-pushes an orphan `gh-pages` branch holding `dist/` + `.nojekyll` from a temp clone; `DRY_RUN=1` stages without pushing (see deploy note) |
 | 2026-12-21 | Feature   | **Win dialog default action on Return** — opening the overlay focuses "Next puzzle" ("Play again" once the journey is complete), so the Return key activates it natively; verified in-browser (see win-dialog note) |
 | 2026-12-21 | Feature   | **Airlock redrawn as the physical board's stamped tile** — red square with X diagonals to the corners, comb ridges in each triangular quadrant, pale center socket with dark hole, modeled on the user's photo of a Lunar Lockout board (see airlock note) |
 
@@ -1224,7 +1224,7 @@ Re-measured: every rover's art center within ~0.02px of the cell center.
 
 ### Design change note (2026-12-21): GitHub Pages deploy
 
-`pnpm deploy:pages` (`tools/deploy-pages.ts`): derives owner/repo from the
+`pnpm deploy` (`tools/deploy-pages.ts`): derives owner/repo from the
 origin remote and builds with base path `/<repo>/` (`PAGES_BASE`
 overrides), then clones the repo into a temp dir and stages an orphan
 `gh-pages` branch there — `read-tree --empty` + `clean -fd` empty the
@@ -1340,7 +1340,7 @@ lunar-lockout/
     ├── import.ts         # `pnpm puzzle:import` CLI: validate + solve + write + register
     ├── import.test.ts    # arg parsing + collection registration suites
     ├── verify-photo-import.ts # live check: app import path vs dev proxy + oMLX
-    └── deploy-pages.ts     # `pnpm deploy:pages`: build + orphan gh-pages push
+    └── deploy-pages.ts     # `pnpm deploy`: build + orphan gh-pages push
 ```
 
 *Maintainers: update this table and the relevant milestone section as

@@ -9,9 +9,9 @@
  * branch (already-enabled repos are skipped).
  *
  * Usage:
- *   pnpm deploy:pages
- *   PAGES_BASE=/custom/ pnpm deploy:pages
- *   DRY_RUN=1 pnpm deploy:pages   # build + stage only, no push
+ *   pnpm deploy
+ *   PAGES_BASE=/custom/ pnpm deploy
+ *   DRY_RUN=1 pnpm deploy   # build + stage only, no push
  */
 
 import { execFileSync } from 'node:child_process';
@@ -40,7 +40,7 @@ async function main(): Promise<number> {
     /(?:github\.com[:/])([^/]+)\/([^/]+?)(?:\.git)?$/,
   );
   if (match === null) {
-    console.error(`deploy:pages: cannot parse owner/repo from "${originUrl}"`);
+    console.error(`deploy: cannot parse owner/repo from "${originUrl}"`);
     return 1;
   }
   const owner = match[1];
@@ -48,7 +48,7 @@ async function main(): Promise<number> {
   const base = process.env.PAGES_BASE ?? `/${repo}/`;
   const dryRun = process.env.DRY_RUN === '1';
   console.log(
-    `deploy:pages: ${owner}/${repo}, base "${base}"${dryRun ? ' (dry run)' : ''}`,
+    `deploy: ${owner}/${repo}, base "${base}"${dryRun ? ' (dry run)' : ''}`,
   );
 
   run('pnpm', ['typecheck']);
@@ -84,19 +84,19 @@ async function main(): Promise<number> {
 
     const staged = git(['ls-tree', '--name-only', 'HEAD'], tmp);
     console.log(
-      `deploy:pages: gh-pages tree has ${staged.split('\n').length} entries: ${staged.split('\n').slice(0, 3).join(', ')}…`,
+      `deploy: gh-pages tree has ${staged.split('\n').length} entries: ${staged.split('\n').slice(0, 3).join(', ')}…`,
     );
 
     if (dryRun) {
       console.log(
-        `deploy:pages: dry run — gh-pages branch staged in ${tmp} (not pushed)`,
+        `deploy: dry run — gh-pages branch staged in ${tmp} (not pushed)`,
       );
       return 0;
     }
 
     git(['remote', 'set-url', 'origin', originUrl], tmp);
     git(['push', '--force', '--quiet', 'origin', 'gh-pages'], tmp);
-    console.log('deploy:pages: pushed gh-pages');
+    console.log('deploy: pushed gh-pages');
 
     // Best effort: point GitHub Pages at the branch. A 409 (already
     // configured) or a missing `gh` is fine — the push is what matters.
@@ -115,7 +115,7 @@ async function main(): Promise<number> {
       // Pages already enabled, or gh unavailable — ignore.
     }
     console.log(
-      `deploy:pages: site at https://${owner}.github.io/${repo}/`,
+      `deploy: site at https://${owner}.github.io/${repo}/`,
     );
     return 0;
   } finally {
