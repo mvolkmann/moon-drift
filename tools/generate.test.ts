@@ -163,7 +163,13 @@ describe('formatGenerateReport', () => {
     ],
     complete: true,
     attempts: 12,
-    rejections: { unsolvable: 1, truncated: 0, alreadyWon: 0, offTier: 10 },
+    rejections: {
+      unsolvable: 1,
+      truncated: 0,
+      alreadyWon: 0,
+      tooEasy: 0,
+      offTier: 10,
+    },
   };
 
   it('summarises puzzles, solutions, and rejections', () => {
@@ -176,6 +182,7 @@ describe('formatGenerateReport', () => {
     expect(report).toContain('r0:N r1:E r0:S');
     expect(report).toContain('attempts: 12');
     expect(report).toContain('1 unsolvable');
+    expect(report).toContain('0 too-easy');
     expect(report).toContain('10 off-tier');
     expect(report).not.toContain('WARNING');
   });

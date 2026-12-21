@@ -49,9 +49,9 @@ describe('journey', () => {
     expect(first).toBeDefined();
     expect(again).toBeDefined();
     expect(first!.puzzle.tier).toBe('beginner');
-    // Beginner band: par 1–2 (DEFAULT_THRESHOLDS).
-    expect(first!.par).toBeGreaterThanOrEqual(1);
-    expect(first!.par).toBeLessThanOrEqual(2);
+    // MIN_PAR policy: the generator rejects the one-move end of the
+    // beginner band, so beginner puzzles are par 2.
+    expect(first!.par).toBe(2);
     expect(first!.puzzle.id).toBe('journey-01');
     expect(first!.puzzle.name).toContain('Journey 01');
     expect(first!.puzzle.rovers).toEqual(again!.puzzle.rovers);

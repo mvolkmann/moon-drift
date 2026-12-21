@@ -2,9 +2,10 @@
  * <rg-win> — victory overlay shown when the flagship reaches the airlock.
  *
  * The app toggles the host's `hidden` attribute; `moves` and `par` feed the
- * result line. The buttons dispatch `restart-request` (same puzzle again),
- * `next-puzzle-request` (advance the ordered puzzle journey), and
- * `new-puzzle-request` (a freshly generated random puzzle).
+ * result line. The buttons dispatch `restart-request` (same puzzle again)
+ * and `next-puzzle-request` (advance the ordered puzzle journey). When
+ * `journeyComplete` is set — every journey slot has been dealt — the "Next
+ * puzzle" button hides and a completion note takes its place.
  *
  * Template note: wrec text bindings require the whole element text to be a
  * single `this.`-prefixed expression, and wrec's template matcher needs the
@@ -16,10 +17,12 @@ import { css, html, Wrec } from 'wrec';
 export class RgWin extends Wrec {
   declare moves: number;
   declare par: number;
+  declare journeyComplete: boolean;
 
   static properties = {
     moves: { type: Number },
     par: { type: Number, value: -1 },
+    journeyComplete: { type: Boolean },
   };
 
   static css = css`
@@ -77,6 +80,13 @@ export class RgWin extends Wrec {
     .actions button:hover {
       border-color: var(--rg-exit, #e5383b);
     }
+
+    .complete {
+      margin: 16px 0 0;
+      text-align: center;
+      color: var(--rg-dim, #8b9bb0);
+      font-size: 13px;
+    }
   `;
 
   static html = html`
@@ -93,13 +103,17 @@ export class RgWin extends Wrec {
           <button onClick="this.dispatch('restart-request')" type="button">
             Play again
           </button>
-          <button onClick="this.dispatch('next-puzzle-request')" type="button">
+          <button
+            onClick="this.dispatch('next-puzzle-request')"
+            type="button"
+            hidden="this.journeyComplete"
+          >
             Next puzzle
           </button>
-          <button onClick="this.dispatch('new-puzzle-request')" type="button">
-            New puzzle
-          </button>
         </div>
+        <p class="complete" hidden="!this.journeyComplete">
+          Journey complete — you've solved every puzzle.
+        </p>
       </div>
     </div>
   `;

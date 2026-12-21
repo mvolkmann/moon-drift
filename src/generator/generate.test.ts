@@ -10,10 +10,12 @@ import { solve } from '../solver/solver';
 import type { PuzzleTier } from '../engine/types';
 import {
   type GenerateResult,
+  MIN_PAR,
   TIER_ROVER_DEFAULTS,
   generatePuzzles,
   randomCandidate,
 } from './generate';
+import { journeySeed } from './journey';
 import { classifyDifficulty, scoreSolution } from './difficulty';
 import { mulberry32 } from './rng';
 
@@ -102,6 +104,32 @@ describe('generatePuzzles tier conformance', () => {
       0,
     );
     expect(rejectedTotal + result.puzzles.length).toBe(result.attempts);
+  });
+});
+
+describe('MIN_PAR policy', () => {
+  it('never accepts a puzzle solvable in one move', () => {
+    // Pinned anchor: journey slot 0's seed proposes a par-1 candidate
+    // second (under the old rule it was accepted — the trivial one-move
+    // puzzle this policy was introduced to remove). It is now rejected as
+    // too-easy, and the run lands on a par-2 beginner puzzle instead.
+    const result = generatePuzzles({
+      seed: journeySeed(0),
+      tier: 'beginner',
+      count: 1,
+    });
+    expect(result.complete).toBe(true);
+    expect(result.puzzles).toHaveLength(1);
+    expect(result.puzzles[0].par).toBe(2);
+    expect(result.rejections.tooEasy).toBeGreaterThanOrEqual(1);
+  });
+
+  it('keeps every accepted puzzle at par >= MIN_PAR across seeds', () => {
+    for (let seed = 1; seed <= 8; seed++) {
+      const result = generatePuzzles({ seed, tier: 'beginner', count: 1 });
+      expect(result.puzzles).toHaveLength(1);
+      expect(result.puzzles[0].par).toBeGreaterThanOrEqual(MIN_PAR);
+    }
   });
 });
 

@@ -402,6 +402,9 @@ run. **Depends on:** M2–M6.
 | 2026-12-20 | Bugfix    | **Drags felt broken** — releases outside the board silently lost the gesture, illegal-direction drags were rejected with zero feedback (then left a confusing selection behind), and right-button drags fired moves; drag finalisation moved to `document`-level listeners, rovers now select on press, and non-primary buttons are ignored (see drag-feel note) |
 | 2026-12-20 | Feature   | **Dragged rovers follow the cursor** — the sprite tracks the pointer during the drag via a `--rg-drag-x/--rg-drag-y` offset composed into its positioning transform (an inline-transform first attempt clobbered the cell position and flung the rover around — corrected same day), with the slide transition off mid-gesture and a smooth slide to the resting cell on release (see cursor-follow note) |
 | 2026-12-21 | Feature   | **Ordered puzzle journey** — the win overlay's new "Next puzzle" button deals a fixed 20-puzzle progression (5 per tier, beginner → expert) one puzzle at a time from deterministic per-slot seeds, falling back to random generation when the journey is exhausted or a slot's budget runs out (see journey note) |
+| 2026-12-21 | Feature   | **"New puzzle" removed; journey completion state** — the random free-play button and its generation code are gone; after the 20th puzzle the win overlay hides "Next puzzle" and shows a completion note, and a failed slot is skipped rather than falling back to random (see completion note) |
+| 2026-12-21 | Feature   | **No one-move puzzles** — the generator rejects any candidate solvable in fewer than `MIN_PAR` (2) moves as `tooEasy`; beginner puzzles are now par 2, and journey slot 0's former par-1 triviality is gone (see completion note) |
+| 2026-12-21 | Feature   | **Random beginner opening** — the app opens with a generated random beginner puzzle instead of tycho-04; tycho-04 stays committed and picker-selectable for the planned predefined-puzzle selector (see random-opening note) |
 
 ### Execution note (resolved 2026-12-20)
 
@@ -1022,6 +1025,86 @@ wraps `generateJourneyPuzzle` alongside `generatePuzzles`). Suite
 deals a par-1 beginner board (picker cleared); solve it → Next deals a
 different beginner board.
 
+### Design change note (2026-12-21): New puzzle removed; completion state + no one-move puzzles
+
+Two user requests, implemented together:
+
+1. **"Do not generate any puzzles that can be solved in one move."**
+2. **"Remove the 'New puzzle' button and any code that is only used by
+   it."** — with the follow-up decision that, once the journey is
+   finished, the overlay should show a **completion state** (chosen over
+   wrapping back to slot 0 or keeping random generation).
+
+**No one-move puzzles** — `generate.ts` gained `MIN_PAR = 2` and a
+`tooEasy` rejection category: after a candidate solves on-tier, any
+optimal solution shorter than `MIN_PAR` is discarded. The check runs
+*after* tier classification, so a par-1 candidate on a higher-tier run
+counts as off-tier (par 1 always classifies as beginner), keeping the
+pinned seed-1 expert failure anchor intact. Every generation path
+inherits the rule: `pnpm generate`, the journey, and (formerly) New
+puzzle. Effect on the journey: beginner slots are now all par 2 —
+slot 0's former par-1 triviality is rejected (13 too-easy candidates
+discarded before it lands on par 2).
+
+**New puzzle removed** — deleted from `<rg-win>` (button +
+`new-puzzle-request`) and `<rg-app>` (`handleNewPuzzleRequest`,
+`startNewPuzzle`, `NEW_PUZZLE_MAX_ATTEMPTS`, the random tier/seed
+draw, and the now-unused `generatePuzzles`/`PUZZLE_TIERS` imports).
+The journey note's "falls through to random" behaviour is **superseded**:
+
+- `handleNextPuzzleRequest` now walks slots from the cursor; a slot
+  whose generator run fails (budget exhausted — astronomically
+  unlikely) is **skipped** so the journey keeps moving.
+- When no slots remain, `journeyComplete` flips; the app binds it to
+  `<rg-win journey-complete>`, which hides "Next puzzle" and shows a
+  "Journey complete" note. "Play again" still replays the last puzzle.
+  Dealing puzzle 20 sets the flag immediately, so winning it reveals
+  the completion state directly.
+
+Tests: rg-win covers both overlay states (Next visible/hidden, note
+hidden/shown); rg-app covers first-deal, skip-a-failed-slot, and
+all-slots-fail → completion (20 slot attempts, overlay swap);
+`generate.test.ts` pins the journey-slot-0 seed as the too-easy
+anchor (par 1 rejected, par 2 accepted) plus a par ≥ MIN_PAR sweep.
+Suite 203/203, lint/typecheck clean.
+
+### Design change note (2026-12-21): random beginner opening
+
+User request: *"It looks like the puzzle still begins with the tycho-04
+puzzle instead of a random beginner level puzzle. Please change it so it
+begins with a random beginner level puzzle. Later I will want to
+implement the ability to select a predefined puzzle, so don't delete
+data/puzzles/tycho-04.json."*
+
+**Startup rewire** — `ready()` now calls `startBeginnerPuzzle()` instead
+of `initPuzzle(this.puzzleId)`, and the `puzzleId` property default
+becomes `''` (a generated board is not a committed puzzle, so the
+picker marks nothing until a committed puzzle is selected). The
+fallback chain, in order:
+
+1. **Random beginner** — up to `STARTUP_MAX_ATTEMPTS` (8) attempts at
+   `generatePuzzles({ seed: random 32-bit, tier: 'beginner' })`; the
+   first solver-verified result is dealt. MIN_PAR applies, so the
+   opening is always par 2.
+2. **Journey slot 0** — if every random seed exhausts its candidate
+   budget (astronomically unlikely), deal the deterministic first
+   journey puzzle and consume slot 0, so "Next puzzle" continues with
+   slot 1 instead of repeating the board.
+3. **tycho-04** — last resort (impossible in practice): the default
+   committed puzzle, picker highlight restored.
+
+**tycho-04 kept** — `src/data/puzzles/tycho-04.json`, the collection
+loader, and the picker all stay; the picker is the groundwork for the
+planned predefined-puzzle selector. `DEFAULT_PUZZLE_ID` remains as the
+final fallback anchor.
+
+Tests: rg-app suite reworked around the new startup — three startup
+tests (random beginner with pinned seed, journey fallback when
+generation fails, tycho-04 last resort when both fail), and every
+tycho-04-dependent test (pointer solve, keyboard, hint, undo/restart)
+now loads tycho-04 through the picker first via a `loadTycho04`
+helper. Suite 205/205, lint/typecheck clean.
+
 ### Deviations from the original plan
 
 - **wrec deferred to M4.** Its exact API could not be verified (registry
@@ -1080,7 +1163,7 @@ lunar-lockout/
     │   ├── rg-rover.ts   # inline-SVG rover sprite, selection/hint states
     │   ├── rg-board.ts   # SVG grid + rover/marker layers; snapshotBoard helper
     │   ├── rg-hud.ts     # move counter, par, undo/redo/hint/restart
-    │   ├── rg-win.ts     # victory overlay (count vs par; Play again/Next/New)
+    │   ├── rg-win.ts     # victory overlay (count vs par; Play again/Next; completion)
     │   ├── rg-app.ts     # composition root: Game, picker, keyboard, hints
     │   ├── test-utils.ts # shared `until` polling helper for async renders
     │   └── *.test.ts     # component suites + smoke test

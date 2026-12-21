@@ -3,19 +3,21 @@
  *
  * - Feeds board/HUD/win state to children via declarative property bindings.
  * - Handles `rover-select`, `move-request`, `hud-action`, `restart-request`,
- *   `next-puzzle-request`, `new-puzzle-request`.
+ *   `next-puzzle-request`.
  * - Keyboard controls: arrows move the selected rover, Tab cycles rovers,
  *   Z/Y (and Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z) undo/redo, H hint, R restart,
  *   Escape deselects.
  * - Hints run the solver from the current board and highlight the first
  *   move of the optimal continuation (cleared on any state change).
- * - The puzzle picker lists the committed collection; the win overlay's
- *   "Next puzzle" button deals the fixed 20-puzzle journey (five per tier,
- *   easiest tier first) one puzzle at a time, and "New puzzle" generates a
- *   fresh random puzzle at runtime.
+ * - The app opens with a random beginner puzzle; the puzzle picker lists
+ *   the committed collection (tycho-04 stays available for selection);
+ *   the win overlay's "Next puzzle" button deals the fixed 20-puzzle
+ *   journey (five per tier, easiest tier first) one puzzle at a time.
+ *   When the journey is exhausted, the overlay switches to its
+ *   completion state.
  */
 
-import { PUZZLE_TIERS, type Direction, type Puzzle } from '../engine/types';
+import { type Direction, type Puzzle } from '../engine/types';
 import { Game } from '../engine/game';
 import { PUZZLES, loadPuzzle } from '../data/collection';
 import {
@@ -45,8 +47,8 @@ interface MoveRequestDetail {
 
 const DEFAULT_PUZZLE_ID = 'tycho-04';
 
-/** Generation attempts before the new-puzzle fallback kicks in. */
-const NEW_PUZZLE_MAX_ATTEMPTS = 8;
+/** Startup generation attempts before the fallback chain kicks in. */
+const STARTUP_MAX_ATTEMPTS = 8;
 
 export class RgApp extends Wrec {
   declare puzzleId: string;
@@ -56,18 +58,23 @@ export class RgApp extends Wrec {
   declare selectedRoverId: number;
   declare isWon: boolean;
   declare par: number;
+  declare journeyComplete: boolean;
   declare hintRoverId: number;
   declare hintDirection: string;
   declare pickerHost: HTMLElement;
 
   static properties = {
-    puzzleId: { type: String, value: DEFAULT_PUZZLE_ID },
+    // Empty at startup: the opening board is a generated beginner puzzle,
+    // not a committed one, so the picker marks nothing until a committed
+    // puzzle is selected.
+    puzzleId: { type: String, value: '' },
     moveCount: { type: Number },
     canUndo: { type: Boolean },
     canRedo: { type: Boolean },
     selectedRoverId: { type: Number, value: -1 },
     isWon: { type: Boolean },
     par: { type: Number, value: -1 },
+    journeyComplete: { type: Boolean },
     hintRoverId: { type: Number, value: -1 },
     hintDirection: { type: String, value: '' },
     pickerHost: { type: HTMLElement },
@@ -183,13 +190,14 @@ export class RgApp extends Wrec {
       <rg-win
         moves="this.moveCount"
         par="this.par"
+        journey-complete="this.journeyComplete"
         hidden="!this.isWon"
       ></rg-win>
       <p class="help">
-        Tap a rover, then a highlighted pad — or drag a rover toward its
-        destination. Rovers slide until another rover blocks them; an
+        Tap a rover, then a highlighted pad, or drag a rover toward its
+        destination. Rovers slide until another rover blocks them. An
         unblocked slide jets off the grid. Park the red goal rover on the
-        red airlock at the centre. Keys: arrows move · Tab cycles rovers ·
+        red airlock at the center. Keys: arrows move · Tab cycles rovers ·
         Z undo · Y redo · H hint · R restart.
       </p>
     </div>
@@ -206,9 +214,8 @@ export class RgApp extends Wrec {
     this.addEventListener('move-request', this.handleMoveRequest);
     this.addEventListener('restart-request', this.handleRestartRequest);
     this.addEventListener('next-puzzle-request', this.handleNextPuzzleRequest);
-    this.addEventListener('new-puzzle-request', this.handleNewPuzzleRequest);
     this.isReady = true;
-    this.initPuzzle(this.puzzleId);
+    this.startBeginnerPuzzle();
   }
 
   propertyChangedCallback(name: string): void {
@@ -226,7 +233,6 @@ export class RgApp extends Wrec {
     this.removeEventListener('move-request', this.handleMoveRequest);
     this.removeEventListener('restart-request', this.handleRestartRequest);
     this.removeEventListener('next-puzzle-request', this.handleNextPuzzleRequest);
-    this.removeEventListener('new-puzzle-request', this.handleNewPuzzleRequest);
     super.disconnectedCallback();
   }
 
@@ -237,6 +243,49 @@ export class RgApp extends Wrec {
     }
     this.startGame(puzzle, this.parFor(puzzle.id));
     this.updatePickerActive();
+  }
+
+  /**
+   * The opening puzzle: a random beginner board (random 32-bit seed,
+   * solver-verified par). Committed puzzles stay available through the
+   * picker; this is the default play experience. If every random seed
+   * exhausts its candidate budget (astronomically unlikely), fall back to
+   * the journey's first deterministic beginner puzzle — and, failing that
+   * (impossible in practice), the default committed puzzle — so the app
+   * always has a board.
+   */
+  private startBeginnerPuzzle(): void {
+    for (let attempt = 0; attempt < STARTUP_MAX_ATTEMPTS; attempt++) {
+      const seed = Math.floor(Math.random() * 2 ** 32);
+      const generated = generatePuzzles({
+        seed,
+        tier: 'beginner',
+        count: 1,
+      }).puzzles[0];
+      if (generated === undefined) {
+        continue;
+      }
+      this.startGame(generated.puzzle, generated.par);
+      // Generated boards are not committed puzzles — nothing is highlighted.
+      this.puzzleId = '';
+      this.updatePickerActive();
+      return;
+    }
+    // Journey fallback: deal slot 0 and consume it, so "Next puzzle"
+    // continues with slot 1 instead of repeating the same board.
+    const journey = generateJourneyPuzzle(0);
+    if (journey !== undefined) {
+      this.journeySlot = 1;
+      this.startGame(journey.puzzle, journey.par);
+      this.puzzleId = '';
+      this.updatePickerActive();
+      return;
+    }
+    // Last resort: the default committed puzzle. Assigning puzzleId
+    // re-syncs the picker highlight (the property callback re-inits);
+    // the explicit call covers the case where it already reads the default.
+    this.puzzleId = DEFAULT_PUZZLE_ID;
+    this.initPuzzle(DEFAULT_PUZZLE_ID);
   }
 
   /**
@@ -361,62 +410,31 @@ export class RgApp extends Wrec {
     this.game?.restart();
   };
 
-  private handleNewPuzzleRequest = (): void => {
-    this.startNewPuzzle();
-  };
-
   private handleNextPuzzleRequest = (): void => {
     // Deal the next journey puzzle — one at a time, five per tier, easiest
-    // tier first. Outside the journey (all slots played) or when a slot's
-    // generator run exhausts its candidate budget, fall through to the
-    // random "New puzzle" path so the button always has an effect.
-    const generated =
-      this.journeySlot < JOURNEY_SIZE
-        ? generateJourneyPuzzle(this.journeySlot)
-        : undefined;
-    if (generated === undefined) {
-      this.startNewPuzzle();
-      return;
-    }
-    this.journeySlot += 1;
-    this.startGame(generated.puzzle, generated.par);
-    // Same picker handling as startNewPuzzle: journey boards are not
-    // committed puzzles, so nothing stays highlighted.
-    this.puzzleId = '';
-    this.updatePickerActive();
-  };
-
-  /**
-   * Start a freshly generated puzzle: uniform-random tier, random 32-bit
-   * seed, retried while the generator exhausts its candidate budget.
-   * Generation is synchronous but fast (measured worst case ≈16 ms for the
-   * expert tier), so the click feels immediate. If every attempt fails —
-   * astronomically unlikely — fall back to the default committed puzzle so
-   * the button always has an effect.
-   */
-  private startNewPuzzle(): void {
-    for (let attempt = 0; attempt < NEW_PUZZLE_MAX_ATTEMPTS; attempt++) {
-      const tier =
-        PUZZLE_TIERS[Math.floor(Math.random() * PUZZLE_TIERS.length)];
-      const seed = Math.floor(Math.random() * 2 ** 32);
-      const generated = generatePuzzles({ seed, tier, count: 1 }).puzzles[0];
+    // tier first. A slot whose generator run exhausts its candidate budget
+    // (astronomically unlikely) is skipped so the journey keeps moving.
+    // When no slots remain, the journey is complete: the win overlay
+    // switches to its completion state.
+    for (let slot = this.journeySlot; slot < JOURNEY_SIZE; slot++) {
+      const generated = generateJourneyPuzzle(slot);
       if (generated === undefined) {
         continue;
       }
+      this.journeySlot = slot + 1;
       this.startGame(generated.puzzle, generated.par);
-      // The picker lists committed puzzles only; drop the active highlight
-      // so it never claims a generated board is a committed one. Setting
-      // puzzleId re-enters initPuzzle, which no-ops on an unknown id.
+      // Journey boards are not committed puzzles — drop the active picker
+      // highlight so it never claims a generated board is a committed one.
+      // Setting puzzleId re-enters initPuzzle, which no-ops on an unknown
+      // id.
       this.puzzleId = '';
       this.updatePickerActive();
+      this.journeyComplete = this.journeySlot >= JOURNEY_SIZE;
       return;
     }
-    // Exhausted attempts: re-init the default puzzle. Assigning puzzleId
-    // first re-syncs the picker highlight (the property callback re-inits);
-    // the explicit call covers the case where it already reads the default.
-    this.puzzleId = DEFAULT_PUZZLE_ID;
-    this.initPuzzle(DEFAULT_PUZZLE_ID);
-  }
+    this.journeySlot = JOURNEY_SIZE;
+    this.journeyComplete = true;
+  };
 
   private handleKey = (event: KeyboardEvent): void => {
     const game = this.game;

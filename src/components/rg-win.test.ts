@@ -11,10 +11,15 @@ import './rg-win';
 import type { RgWin } from './rg-win';
 import { until } from './test-utils';
 
-async function mountedWin(moves: number, par: number): Promise<RgWin> {
+async function mountedWin(
+  moves: number,
+  par: number,
+  journeyComplete = false,
+): Promise<RgWin> {
   const el = document.createElement('rg-win') as RgWin;
   el.moves = moves;
   el.par = par;
+  el.journeyComplete = journeyComplete;
   document.body.append(el);
   await until(
     () =>
@@ -71,7 +76,7 @@ describe('rg-win', () => {
     expect(requests).toEqual([{ requested: true }]);
   });
 
-  it('dispatches next-puzzle-request from the middle button', async () => {
+  it('dispatches next-puzzle-request from the second button', async () => {
     const el = await mountedWin(2, 2);
     const requests: unknown[] = [];
     el.addEventListener('next-puzzle-request', () => {
@@ -80,25 +85,34 @@ describe('rg-win', () => {
     const buttons = Array.from(
       el.shadowRoot!.querySelectorAll('button'),
     ) as HTMLButtonElement[];
-    // Order: Play again, Next puzzle (journey), New puzzle (random).
-    expect(buttons.length).toBe(3);
+    // Order: Play again, Next puzzle (journey).
+    expect(buttons.length).toBe(2);
     expect(buttons[0].textContent).toContain('Play again');
     expect(buttons[1].textContent).toContain('Next puzzle');
-    expect(buttons[2].textContent).toContain('New puzzle');
+    expect(buttons[1].hasAttribute('hidden')).toBe(false);
     buttons[1].click();
     expect(requests).toEqual([{ requested: true }]);
   });
 
-  it('dispatches new-puzzle-request from the last button', async () => {
+  it('hides the completion note while the journey is in progress', async () => {
     const el = await mountedWin(2, 2);
-    const requests: unknown[] = [];
-    el.addEventListener('new-puzzle-request', () => {
-      requests.push({ requested: true });
-    });
+    const note = el.shadowRoot!.querySelector('.complete') as HTMLElement;
+    expect(note.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('shows the completion state when the journey is complete', async () => {
+    const el = await mountedWin(2, 2, true);
     const buttons = Array.from(
       el.shadowRoot!.querySelectorAll('button'),
     ) as HTMLButtonElement[];
-    buttons[2].click();
-    expect(requests).toEqual([{ requested: true }]);
+    // Play again stays; Next puzzle hides — there is nothing left to deal.
+    expect(buttons.length).toBe(2);
+    expect(buttons[0].textContent).toContain('Play again');
+    expect(buttons[0].hasAttribute('hidden')).toBe(false);
+    expect(buttons[1].textContent).toContain('Next puzzle');
+    expect(buttons[1].hasAttribute('hidden')).toBe(true);
+    const note = el.shadowRoot!.querySelector('.complete') as HTMLElement;
+    expect(note.hasAttribute('hidden')).toBe(false);
+    expect(note.textContent).toContain('Journey complete');
   });
 });

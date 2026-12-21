@@ -8,7 +8,8 @@
  *    cell is excluded from the candidate pool entirely (schema rule).
  * 2. The solver computes the optimal length; unsolvable candidates
  *    (`exhausted`) and truncated searches (`node-limit`/`depth-limit`) are
- *    discarded.
+ *    discarded, as are candidates solvable in fewer than `MIN_PAR` moves
+ *    (generation policy: no one-move puzzles).
  * 3. The difficulty scorer classifies the result; only candidates whose
  *    classification equals the target tier are accepted.
  *
@@ -59,6 +60,13 @@ export const TIER_ROVER_DEFAULTS: Record<PuzzleTier, number> = {
 /** Default candidate budget per puzzle before the run gives up. */
 export const DEFAULT_MAX_CANDIDATES = 2000;
 
+/**
+ * Generation policy: no puzzle may be solvable in fewer than this many
+ * moves. A one-slide win is trivia, not a puzzle — candidates whose
+ * optimal solution is shorter are rejected (counted as `tooEasy`).
+ */
+export const MIN_PAR = 2;
+
 export interface GeneratorOptions {
   /** PRNG seed; the same seed always regenerates the same set. */
   seed: number;
@@ -80,6 +88,8 @@ export interface RejectionStats {
   truncated: number;
   /** Flagship started on the entry port (impossible by construction; defensive). */
   alreadyWon: number;
+  /** Solvable and on-tier, but optimal in fewer than MIN_PAR moves. */
+  tooEasy: number;
   /** Solvable, but the difficulty scorer placed them in another tier (or none). */
   offTier: number;
 }
@@ -150,7 +160,7 @@ export function randomCandidate(rng: Rng, roverCount: number): CandidateLayout {
 }
 
 function emptyRejections(): RejectionStats {
-  return { unsolvable: 0, truncated: 0, alreadyWon: 0, offTier: 0 };
+  return { unsolvable: 0, truncated: 0, alreadyWon: 0, tooEasy: 0, offTier: 0 };
 }
 
 /**
@@ -224,6 +234,14 @@ export function generatePuzzles(options: GeneratorOptions): GenerateResult {
       const metrics = scoreSolution(candidate, result.solution);
       if (classifyDifficulty(metrics, DEFAULT_THRESHOLDS) !== tier) {
         rejections.offTier += 1;
+        continue;
+      }
+      // Generation policy: one-move wins are never generated. (Checked
+      // after classification so a par-1 candidate on a higher-tier run
+      // counts as off-tier, not too-easy — par 1 always classifies as
+      // beginner.)
+      if (result.solution.length < MIN_PAR) {
+        rejections.tooEasy += 1;
         continue;
       }
 

@@ -170,10 +170,12 @@ export function formatGenerateReport(result: GenerateResult): string {
       .join(' ');
     lines.push(`  solution: ${moves}`);
   }
-  const { unsolvable, truncated, alreadyWon, offTier } = result.rejections;
+  const { unsolvable, truncated, alreadyWon, tooEasy, offTier } =
+    result.rejections;
   lines.push(
     `attempts: ${result.attempts} | rejected: ${unsolvable} unsolvable, ` +
-      `${truncated} truncated, ${alreadyWon} already-won, ${offTier} off-tier`,
+      `${truncated} truncated, ${alreadyWon} already-won, ` +
+      `${tooEasy} too-easy, ${offTier} off-tier`,
   );
   if (!result.complete) {
     lines.push(

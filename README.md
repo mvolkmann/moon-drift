@@ -40,11 +40,13 @@ pnpm preview
 | Esc | Clear selection |
 
 Finish a puzzle and the victory overlay offers **Play again** (chase a
-better time on the same board), **Next puzzle** (advance the built-in
+better time on the same board) or **Next puzzle** (advance the built-in
 20-puzzle journey — five beginner puzzles, then five intermediate, five
-advanced, five expert — generated one at a time, easiest to hardest), or
-**New puzzle** (a freshly generated, solver-verified random board —
-difficulty tier and seed chosen at runtime).
+advanced, five expert — generated one at a time, easiest to hardest).
+Solve all 20 and the journey is complete: the overlay switches to a
+completion note. The game opens with a **random beginner puzzle**; the
+picker above the board switches to any committed puzzle from the
+collection.
 
 ## Rules
 
@@ -69,10 +71,11 @@ difficulty tier and seed chosen at runtime).
   and puzzle verification.
 - **Seeded generator** (`src/generator/`): mulberry32 PRNG + difficulty
   scorer + solver validation — every generated puzzle is reproducible
-  and known-solvable. The journey (`journey.ts`) derives a fixed seed per
-  slot, so the ordered progression is deterministic without committing
-  20 puzzle files.
-- **Tests**: Vitest + happy-dom (202 tests), including stylesheet
+  and known-solvable, and none is solvable in a single move (the
+  generator rejects one-slide wins). The journey (`journey.ts`) derives
+  a fixed seed per slot, so the ordered progression is deterministic
+  without committing 20 puzzle files.
+- **Tests**: Vitest + happy-dom (205 tests), including stylesheet
   regression guards for bugs that only reproduce under real CSS.
 
 ## Tooling
