@@ -114,25 +114,52 @@ export class RgApp extends Wrec {
       margin: 0 auto;
       padding: 16px;
 
-      /* Theme tokens — inherited by every component in this shadow tree. */
-      --rg-bg: #0b0e14;
+      /* Theme tokens — inherited by every component in this shadow tree.
+         Dark is the default; the @media block below swaps the surface,
+         text, and state tokens when the device prefers light. */
       --rg-panel: #121826;
       --rg-frame-line: #24334d;
       --rg-cell: #1b2434;
       --rg-cell-line: #2a3852;
       --rg-exit: #e5383b;
       --rg-exit-dim: #471a1e;
+      /* Airlock ridge comb and center hole: dark grooves on the red tile,
+         like the stamped tile of the physical board — dark in both themes. */
+      --rg-exit-mark: #471a1e;
       /* Destination rings and rover beacons keep the amber accent so the
          red airlock stays the only red square on the board. */
       --rg-marker: #f5a524;
       --rg-beacon: #f5a524;
       /* Rover colours are cast identity, owned by <rg-rover> (see
-         ROVER_CAST there) — not theme tokens. */
+         ROVER_CAST there) — not theme tokens. The eye socket is a dark
+         visor in both themes so the sensor pupil stays legible. */
+      --rg-eye: #0b0e14;
       --rg-sensor: #c9f0ff;
       --rg-select: #ffd166;
       --rg-hint: #9ef01a;
       --rg-text: #d9e2ec;
       --rg-dim: #8b9bb0;
+      --rg-button-bg: #1c2739;
+      --rg-overlay: rgba(4, 6, 10, 0.72);
+    }
+
+    /* Light theme: same layout and accents, daylight surfaces. Selection
+       and hint colours deepen so state highlights stay visible on light
+       cells; the red airlock and amber markers are unchanged. */
+    @media (prefers-color-scheme: light) {
+      :host {
+        --rg-panel: #ffffff;
+        --rg-frame-line: #c6d0de;
+        --rg-cell: #dbe3ee;
+        --rg-cell-line: #b6c2d3;
+        --rg-exit-dim: #f2d3d4;
+        --rg-select: #d4a017;
+        --rg-hint: #4a9100;
+        --rg-text: #1f2a37;
+        --rg-dim: #5b6b7c;
+        --rg-button-bg: #e8edf4;
+        --rg-overlay: rgba(31, 42, 55, 0.45);
+      }
     }
 
     .app {

@@ -51,7 +51,7 @@ export class RgHud extends Wrec {
     }
 
     button {
-      background: #1c2739;
+      background: var(--rg-button-bg, #1c2739);
       color: var(--rg-text, #d9e2ec);
       border: 1px solid var(--rg-frame-line, #24334d);
       border-radius: 8px;

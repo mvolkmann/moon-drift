@@ -177,7 +177,7 @@ export class RgBoard extends Wrec {
 
     .exit-ridge {
       fill: none;
-      stroke: var(--rg-exit-dim, #471a1e);
+      stroke: var(--rg-exit-mark, #471a1e);
       stroke-width: 0.045;
     }
 
@@ -187,7 +187,7 @@ export class RgBoard extends Wrec {
     }
 
     .exit-hole {
-      fill: var(--rg-exit-dim, #471a1e);
+      fill: var(--rg-exit-mark, #471a1e);
     }
 
     .layer {

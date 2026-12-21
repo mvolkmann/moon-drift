@@ -146,7 +146,7 @@ export class RgRover extends Wrec {
       fill: var(--rg-flagship-edge, #8c1f16);
     }
     .eye {
-      fill: var(--rg-bg, #0b0e14);
+      fill: var(--rg-eye, #0b0e14);
     }
     .pupil {
       fill: var(--rg-sensor, #c9f0ff);

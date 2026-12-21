@@ -1,5 +1,10 @@
 /* Global page styles for Moon Drift. Component styles live in the wrec
-   components' shadow roots; only page-level chrome lives here. */
+   components' shadow roots; only page-level chrome lives here.
+
+   Dark is the default theme; the light block at the bottom follows the
+   device's prefers-color-scheme. The component theme tokens live on
+   `rg-app :host` (see src/components/rg-app.ts) and switch there with the
+   same media query. */
 
 :root {
   color-scheme: dark;
@@ -18,6 +23,21 @@ body {
     Menlo,
     Consolas,
     monospace;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    background: radial-gradient(
+      1200px 800px at 50% -10%,
+      #ffffff 0%,
+      #dde4ee 55%
+    );
+    color: #1f2a37;
+  }
 }
 
 #app {

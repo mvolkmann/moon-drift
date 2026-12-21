@@ -414,6 +414,7 @@ run. **Depends on:** M2–M6.
 | 2026-12-21 | Feature   | **GitHub Pages deploy script** — `pnpm deploy` typechecks, builds with the project-page base path, and force-pushes an orphan `gh-pages` branch holding `dist/` + `.nojekyll` from a temp clone; `DRY_RUN=1` stages without pushing (see deploy note) |
 | 2026-12-21 | Feature   | **Win dialog default action on Return** — opening the overlay focuses "Next Puzzle" ("Play Again" once the journey is complete), so the Return key activates it natively; verified in-browser (see win-dialog note) |
 | 2026-12-21 | Feature   | **Airlock redrawn as the physical board's stamped tile** — red square with X diagonals to the corners, comb ridges in each triangular quadrant, pale center socket with dark hole, modeled on the user's photo of a Lunar Lockout board (see airlock note) |
+| 2026-12-21 | Feature   | **Light & dark themes** — the UI follows the device's `prefers-color-scheme` (no manual toggle): dark stays the base theme, a light palette swaps in via the same media query on `rg-app :host`; the last hardcoded colors became tokens and `theme-color` split per scheme (see themes note) |
 
 ### Execution note (resolved 2026-12-20)
 
@@ -1259,6 +1260,31 @@ triangular quadrant, seven parallel ridges clipped by the diagonals
 with a dark hole (`.exit-hole`) replaces the old center dot, keeping the pad
 readable as a target when empty. Verified in-browser against the photo.
 
+### Design change note (2026-12-21): light & dark themes
+
+The UI was dark-only. It now follows the device's `prefers-color-scheme`
+with no manual toggle: dark remains the base theme, and a
+`@media (prefers-color-scheme: light)` block on `rg-app :host` swaps the
+surface and text tokens (white panels, light-blue cells, dark slate text)
+while the red airlock, amber markers, and rover cast colours stay put.
+Selection and hint colours deepen in light mode so state highlights stay
+visible on light cells.
+
+Supporting changes:
+
+- The last hardcoded colors became tokens: `--rg-button-bg` (HUD + win
+  buttons), `--rg-overlay` (win scrim), `--rg-exit-mark` (airlock ridge
+  comb + hole — dark grooves on the red tile in both themes, split from
+  `--rg-exit-dim`, which now tints only the airlock cell), and `--rg-eye`
+  (rover eye socket, formerly `--rg-bg` — a dark visor in both themes so
+  the sensor pupil stays legible on light surfaces).
+- `styles.css` switches `color-scheme` and the page gradient per scheme;
+  `index.html` splits `theme-color` into dark/light metas (dark first, so
+  it doubles as the fallback for browsers that ignore `media`).
+- Verified in-browser: light mode renders end-to-end with tokens resolving
+  through the nested shadow trees, dark base values unchanged; 236/236
+  tests, `lint`, and `typecheck` clean.
+
 ### Deviations from the original plan
 
 - **wrec deferred to M4.** Its exact API could not be verified (registry
@@ -1291,7 +1317,7 @@ lunar-lockout/
 ├── .prettierrc.json, .gitignore, index.html
 ├── src/
     ├── main.ts           # mounts <rg-app> (tabindex for keyboard focus)
-    ├── styles.css        # global dark theme; design tokens as CSS custom props
+    ├── styles.css        # page chrome: dark default, light via prefers-color-scheme
     ├── types/
     │   └── wrec.d.ts     # hand-written wrec typings (package ships none)
     ├── engine/
@@ -1319,7 +1345,7 @@ lunar-lockout/
     │   ├── rg-hud.ts     # move counter, par, undo/redo/hint/restart
     │   ├── rg-win.ts     # victory overlay (count vs par; Play Again/Next; completion)
     │   ├── rg-app.ts     # composition root: Game, picker dropdown, photo
-    │   │                 #   import, keyboard, hints
+    │   │                 #   import, keyboard, hints, theme tokens
     │   ├── test-utils.ts # shared `until` polling helper for async renders
     │   └── *.test.ts     # component suites + smoke test
     ├── import/

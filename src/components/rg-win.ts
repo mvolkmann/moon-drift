@@ -55,7 +55,7 @@ export class RgWin extends Wrec {
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(4, 6, 10, 0.72);
+      background: var(--rg-overlay, rgba(4, 6, 10, 0.72));
       z-index: 10;
     }
 
@@ -90,7 +90,7 @@ export class RgWin extends Wrec {
     }
 
     .actions button {
-      background: #1c2739;
+      background: var(--rg-button-bg, #1c2739);
       color: var(--rg-text, #d9e2ec);
       border: 1px solid var(--rg-frame-line, #24334d);
       border-radius: 8px;
