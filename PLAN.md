@@ -401,18 +401,18 @@ run. **Depends on:** M2–M6.
 | 2026-12-20 | Feature   | **New puzzle from the win overlay** — a "New puzzle" button generates a fresh random puzzle at runtime (uniform-random tier + seed via the existing generator, with retries and a default-puzzle fallback); the app's game init was split into a shared `startGame(puzzle, par)` (see new-puzzle note) |
 | 2026-12-20 | Bugfix    | **Drags felt broken** — releases outside the board silently lost the gesture, illegal-direction drags were rejected with zero feedback (then left a confusing selection behind), and right-button drags fired moves; drag finalisation moved to `document`-level listeners, rovers now select on press, and non-primary buttons are ignored (see drag-feel note) |
 | 2026-12-20 | Feature   | **Dragged rovers follow the cursor** — the sprite tracks the pointer during the drag via a `--rg-drag-x/--rg-drag-y` offset composed into its positioning transform (an inline-transform first attempt clobbered the cell position and flung the rover around — corrected same day), with the slide transition off mid-gesture and a smooth slide to the resting cell on release (see cursor-follow note) |
-| 2026-12-21 | Feature   | **Ordered puzzle journey** — the win overlay's new "Next puzzle" button deals a fixed 20-puzzle progression (5 per tier, beginner → expert) one puzzle at a time from deterministic per-slot seeds, falling back to random generation when the journey is exhausted or a slot's budget runs out (see journey note) |
-| 2026-12-21 | Feature   | **"New puzzle" removed; journey completion state** — the random free-play button and its generation code are gone; after the 20th puzzle the win overlay hides "Next puzzle" and shows a completion note, and a failed slot is skipped rather than falling back to random (see completion note) |
+| 2026-12-21 | Feature   | **Ordered puzzle journey** — the win overlay's new "Next Puzzle" button deals a fixed 20-puzzle progression (5 per tier, beginner → expert) one puzzle at a time from deterministic per-slot seeds, falling back to random generation when the journey is exhausted or a slot's budget runs out (see journey note) |
+| 2026-12-21 | Feature   | **"New puzzle" removed; journey completion state** — the random free-play button and its generation code are gone; after the 20th puzzle the win overlay hides "Next Puzzle" and shows a completion note, and a failed slot is skipped rather than falling back to random (see completion note) |
 | 2026-12-21 | Feature   | **No one-move puzzles** — the generator rejects any candidate solvable in fewer than `MIN_PAR` (2) moves as `tooEasy`; beginner puzzles are now par 2, and journey slot 0's former par-1 triviality is gone (see completion note) |
 | 2026-12-21 | Feature   | **Random beginner opening** — the app opens with a generated random beginner puzzle instead of tycho-04; tycho-04 stays committed and picker-selectable for the planned predefined-puzzle selector (see random-opening note) |
 | 2026-12-21 | Feature   | **Puzzle import CLI** — `pnpm puzzle:import` validates a hand-authored layout, proves solvability with the BFS solver, enforces the par policy, writes `src/data/puzzles/<id>.json`, and registers it in the collection; first import is the physical "Lunar Lockout #23" card, read from the photo (see import note) |
 | 2026-12-21 | Feature   | **Puzzle picker dropdown** — the button-per-puzzle picker became a single `<select>` (disabled placeholder for generated boards + one option per committed puzzle) so the collection scales past a handful of puzzles; game shortcuts stand down while the dropdown has focus (see dropdown note) |
-| 2026-12-21 | Feature   | **In-game photo import** — an "Import photo…" button transcribes a board photo through the local oMLX vision server (Vite dev-server proxy injects the API key server-side), validates + solves the transcription, and plays it; the vision pass also corrected the committed `lunar-23` layout — yellow at (4,3), par 6 (see photo-import note) |
+| 2026-12-21 | Feature   | **In-game photo import** — an "Import Photo…" button transcribes a board photo through the local oMLX vision server (Vite dev-server proxy injects the API key server-side), validates + solves the transcription, and plays it; the vision pass also corrected the committed `lunar-23` layout — yellow at (4,3), par 6 (see photo-import note) |
 | 2026-12-21 | Bugfix    | **Photo import 400 on HEIC uploads** — the vision server answered 400 "Could not process image" for raw uploads it cannot decode (iPhone HEIC); photos are now re-encoded client-side (browser decode → canvas JPEG, longest side capped at 2048) before upload (see photo-import note) |
 | 2026-12-21 | Bugfix    | **Photo import "no transcription" on reasoning-heavy photos** — the reasoning model can spend the whole 1024-token cap thinking (finish_reason=length, empty content); the cap rose to 8192 and token exhaustion now reports as its own message (see photo-import note) |
 | 2026-12-21 | Bugfix    | **Rover sprites not vertically centered in their cells** — the support art's geometry bbox sat at 2..56 of the 64-unit viewBox (center 29 vs 32) while the flagship's was centered; shifted the support art down 3 units, verified in-browser (see centering note) |
 | 2026-12-21 | Feature   | **GitHub Pages deploy script** — `pnpm deploy` typechecks, builds with the project-page base path, and force-pushes an orphan `gh-pages` branch holding `dist/` + `.nojekyll` from a temp clone; `DRY_RUN=1` stages without pushing (see deploy note) |
-| 2026-12-21 | Feature   | **Win dialog default action on Return** — opening the overlay focuses "Next puzzle" ("Play again" once the journey is complete), so the Return key activates it natively; verified in-browser (see win-dialog note) |
+| 2026-12-21 | Feature   | **Win dialog default action on Return** — opening the overlay focuses "Next Puzzle" ("Play Again" once the journey is complete), so the Return key activates it natively; verified in-browser (see win-dialog note) |
 | 2026-12-21 | Feature   | **Airlock redrawn as the physical board's stamped tile** — red square with X diagonals to the corners, comb ridges in each triangular quadrant, pale center socket with dark hole, modeled on the user's photo of a Lunar Lockout board (see airlock note) |
 
 ### Execution note (resolved 2026-12-20)
@@ -882,7 +882,7 @@ seeded generator (`generatePuzzles`).
 
 Design:
 
-- `<rg-win>` gains a second button, "New puzzle", beside "Play again"
+- `<rg-win>` gains a second button, "New puzzle", beside "Play Again"
   (which still restarts the same puzzle). It dispatches
   `new-puzzle-request`; the two buttons sit in a flex `.actions` row.
 - `<rg-app>` handles the event: uniform-random tier from `PUZZLE_TIERS`,
@@ -1013,8 +1013,8 @@ Design:
   (`count: 1`) and restamps it with a stable `journey-<NN>` id /
   `Journey <NN> — <tier>` name (the generator's raw stamp embeds the
   seed, an implementation detail).
-- **Win overlay** gains a middle **Next puzzle** button
-  (`next-puzzle-request`) between Play again and New puzzle.
+- **Win overlay** gains a middle **Next Puzzle** button
+  (`next-puzzle-request`) between Play Again and New puzzle.
   `<rg-app>` keeps a session-scoped `journeySlot` cursor, deals one
   puzzle per click, and advances only on a successful deal. Outside
   the journey (all 20 dealt) or when a slot's generator run exhausts
@@ -1065,8 +1065,8 @@ The journey note's "falls through to random" behaviour is **superseded**:
   whose generator run fails (budget exhausted — astronomically
   unlikely) is **skipped** so the journey keeps moving.
 - When no slots remain, `journeyComplete` flips; the app binds it to
-  `<rg-win journey-complete>`, which hides "Next puzzle" and shows a
-  "Journey complete" note. "Play again" still replays the last puzzle.
+  `<rg-win journey-complete>`, which hides "Next Puzzle" and shows a
+  "Journey complete" note. "Play Again" still replays the last puzzle.
   Dealing puzzle 20 sets the flag immediately, so winning it reveals
   the completion state directly.
 
@@ -1097,7 +1097,7 @@ fallback chain, in order:
    opening is always par 2.
 2. **Journey slot 0** — if every random seed exhausts its candidate
    budget (astronomically unlikely), deal the deterministic first
-   journey puzzle and consume slot 0, so "Next puzzle" continues with
+   journey puzzle and consume slot 0, so "Next Puzzle" continues with
    slot 1 instead of repeating the board.
 3. **tycho-04** — last resort (impossible in practice): the default
    committed puzzle, picker highlight restored.
@@ -1179,7 +1179,7 @@ puzzle to be loaded."*
   `http://127.0.0.1:8000` injecting the Bearer key server-side (from
   `OMLX_API_KEY`, else `~/.omlx/settings.json`), so the key never reaches
   the browser. Missing key → 503, unreachable server → 502.
-- **UI** (`rg-app.ts`): an "Import photo…" button + hidden `accept="image/*"`
+- **UI** (`rg-app.ts`): an "Import Photo…" button + hidden `accept="image/*"`
   file input + a status line. The import disables the button while running,
   loads the transcribed board through `startGame`, and clears `puzzleId`
   (imports are not committed puzzles — the dropdown drops to its
@@ -1238,14 +1238,14 @@ readable error instead of transcribing.
 
 ### Design change note (2026-12-21): win dialog Return-key default
 
-User request: the "Next puzzle" button in the "Airlock reached" dialog
+User request: the "Next Puzzle" button in the "Airlock reached" dialog
 should be the default activated by the Return key. Implemented as native
-focused-button behavior: `RgWin.focusDefaultAction()` focuses "Next puzzle"
-(or "Play again" when the journey is complete and the button is hidden), and
+focused-button behavior: `RgWin.focusDefaultAction()` focuses "Next Puzzle"
+(or "Play Again" when the journey is complete and the button is hidden), and
 `rg-app` calls it from `propertyChangedCallback` when `isWon` turns true —
 deferred one microtask because the overlay's `hidden` binding flushes after
 the callback when the change arrives inside a `batchSet`. Verified in a real
-browser: dialog open → shadow-root activeElement is the Next puzzle button;
+browser: dialog open → shadow-root activeElement is the Next Puzzle button;
 pressing Enter deals the next puzzle.
 
 ### Design change note (2026-12-21): airlock stamped-tile graphic
@@ -1317,7 +1317,7 @@ lunar-lockout/
     │   ├── rg-rover.ts   # inline-SVG rover sprite, selection/hint states
     │   ├── rg-board.ts   # SVG grid + rover/marker layers; snapshotBoard helper
     │   ├── rg-hud.ts     # move counter, par, undo/redo/hint/restart
-    │   ├── rg-win.ts     # victory overlay (count vs par; Play again/Next; completion)
+    │   ├── rg-win.ts     # victory overlay (count vs par; Play Again/Next; completion)
     │   ├── rg-app.ts     # composition root: Game, picker dropdown, photo
     │   │                 #   import, keyboard, hints
     │   ├── test-utils.ts # shared `until` polling helper for async renders

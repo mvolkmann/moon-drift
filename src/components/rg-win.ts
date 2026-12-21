@@ -12,8 +12,8 @@
  * closing tag directly after the content (no line break before `>`).
  *
  * `focusDefaultAction` gives the dialog a keyboard default: the app calls it
- * when the overlay opens, so the Return key activates "Next puzzle" (native
- * focused-button behavior), falling back to "Play again" once the journey is
+ * when the overlay opens, so the Return key activates "Next Puzzle" (native
+ * focused-button behavior), falling back to "Play Again" once the journey is
  * complete and the button is hidden.
  */
 
@@ -31,8 +31,8 @@ export class RgWin extends Wrec {
   };
 
   /**
-   * Focus the dialog's default action button: "Next puzzle" while the
-   * journey has boards left, "Play again" once it is complete (that button
+   * Focus the dialog's default action button: "Next Puzzle" while the
+   * journey has boards left, "Play Again" once it is complete (that button
    * is hidden then). The Return key then activates it natively.
    */
   focusDefaultAction(): void {
@@ -124,14 +124,14 @@ export class RgWin extends Wrec {
         </p>
         <div class="actions">
           <button onClick="this.dispatch('restart-request')" type="button">
-            Play again
+            Play Again
           </button>
           <button
             onClick="this.dispatch('next-puzzle-request')"
             type="button"
             hidden="this.journeyComplete"
           >
-            Next puzzle
+            Next Puzzle
           </button>
         </div>
         <p class="complete" hidden="!this.journeyComplete">

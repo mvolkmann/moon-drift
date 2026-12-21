@@ -13,11 +13,11 @@
  *   move of the optimal continuation (cleared on any state change).
  * - The app opens with a random beginner puzzle; the puzzle picker dropdown
  *   lists the committed collection (tycho-04 stays available for selection);
- *   the win overlay's "Next puzzle" button deals the fixed 20-puzzle
+ *   the win overlay's "Next Puzzle" button deals the fixed 20-puzzle
  *   journey (five per tier, easiest tier first) one puzzle at a time.
  *   When the journey is exhausted, the overlay switches to its
  *   completion state.
- * - "Import photo…" transcribes a photo of a physical board through the
+ * - "Import Photo…" transcribes a photo of a physical board through the
  *   local vision server (same-origin proxy, key server-side) and plays the
  *   result; see `src/import/photo.ts`.
  */
@@ -206,7 +206,7 @@ export class RgApp extends Wrec {
         <h1>MOON DRIFT</h1>
         <div class="picker" ref="pickerHost"></div>
         <button type="button" class="import" ref="importButton">
-          Import photo…
+          Import Photo…
         </button>
         <input type="file" accept="image/*" ref="importInput" hidden />
       </header>
@@ -330,7 +330,7 @@ export class RgApp extends Wrec {
       this.updatePickerActive();
       return;
     }
-    // Journey fallback: deal slot 0 and consume it, so "Next puzzle"
+    // Journey fallback: deal slot 0 and consume it, so "Next Puzzle"
     // continues with slot 1 instead of repeating the same board.
     const journey = generateJourneyPuzzle(0);
     if (journey !== undefined) {

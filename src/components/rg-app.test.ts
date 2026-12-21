@@ -204,7 +204,7 @@ describe('rg-app', () => {
 
   it('falls back to the journey first puzzle when startup generation fails', async () => {
     // Every random seed comes up empty: journey slot 0 takes over — and
-    // is consumed, so "Next puzzle" continues with slot 1.
+    // is consumed, so "Next Puzzle" continues with slot 1.
     vi.mocked(generatePuzzles).mockImplementation(emptyResult);
 
     const app = await mountedApp();
@@ -283,7 +283,7 @@ describe('rg-app', () => {
     expect((scores[0] as HTMLElement).textContent).toBe('3');
     expect((scores[1] as HTMLElement).textContent).toBe('right on par.');
 
-    // Play again restarts and hides the overlay.
+    // Play Again restarts and hides the overlay.
     const playAgain = winRoot.querySelector('button') as HTMLButtonElement;
     playAgain.click();
     await until(() => app.moveCount === 0);
@@ -352,7 +352,7 @@ describe('rg-app', () => {
     marker(boardRoot, 'north').click();
     await until(() => app.isWon);
 
-    // "Next puzzle" deals a fresh board: nothing is selected on it.
+    // "Next Puzzle" deals a fresh board: nothing is selected on it.
     const winRoot = app.shadowRoot!.querySelector('rg-win')!.shadowRoot!;
     const next = Array.from(
       winRoot.querySelectorAll('button'),

@@ -39,8 +39,8 @@ pnpm preview
 | R | Restart the puzzle |
 | Esc | Clear selection |
 
-Finish a puzzle and the victory overlay offers **Play again** (chase a
-better time on the same board) or **Next puzzle** (advance the built-in
+Finish a puzzle and the victory overlay offers **Play Again** (chase a
+better time on the same board) or **Next Puzzle** (advance the built-in
 20-puzzle journey — five beginner puzzles, then five intermediate, five
 advanced, five expert — generated one at a time, easiest to hardest).
 Solve all 20 and the journey is complete: the overlay switches to a
