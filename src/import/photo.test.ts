@@ -15,7 +15,7 @@ import {
 /** A fake fetch replying with the given model content. */
 function fakeFetch(
   content: unknown,
-  init: { ok?: boolean; status?: number } = {},
+  init: { ok?: boolean; status?: number; finish?: string } = {},
 ): typeof fetch {
   const ok = init.ok ?? true;
   const status = init.status ?? 200;
@@ -23,7 +23,9 @@ function fakeFetch(
     ({
       ok,
       status,
-      json: async () => ({ choices: [{ message: { content } }] }),
+      json: async () => ({
+        choices: [{ message: { content }, finish_reason: init.finish }],
+      }),
     })) as unknown as typeof fetch;
 }
 
@@ -111,6 +113,15 @@ describe('importPhotoFromDataUrl', () => {
       fetchImpl: fakeFetch('I cannot see a board.'),
     });
     expect(garbage.ok === false && garbage.message).toContain('JSON');
+
+    // A reasoning model that spends its whole budget before answering
+    // returns no content; the message should say so.
+    const exhausted = await importPhotoFromDataUrl('data:image/png;base64,x', {
+      fetchImpl: fakeFetch(null, { finish: 'length' }),
+    });
+    expect(
+      exhausted.ok === false && exhausted.message,
+    ).toContain('ran out of tokens');
   });
 
   it('rejects an unsolvable transcription', async () => {

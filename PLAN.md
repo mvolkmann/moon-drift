@@ -409,6 +409,7 @@ run. **Depends on:** M2–M6.
 | 2026-12-21 | Feature   | **Puzzle picker dropdown** — the button-per-puzzle picker became a single `<select>` (disabled placeholder for generated boards + one option per committed puzzle) so the collection scales past a handful of puzzles; game shortcuts stand down while the dropdown has focus (see dropdown note) |
 | 2026-12-21 | Feature   | **In-game photo import** — an "Import photo…" button transcribes a board photo through the local oMLX vision server (Vite dev-server proxy injects the API key server-side), validates + solves the transcription, and plays it; the vision pass also corrected the committed `lunar-23` layout — yellow at (4,3), par 6 (see photo-import note) |
 | 2026-12-21 | Bugfix    | **Photo import 400 on HEIC uploads** — the vision server answered 400 "Could not process image" for raw uploads it cannot decode (iPhone HEIC); photos are now re-encoded client-side (browser decode → canvas JPEG, longest side capped at 2048) before upload (see photo-import note) |
+| 2026-12-21 | Bugfix    | **Photo import "no transcription" on reasoning-heavy photos** — the reasoning model can spend the whole 1024-token cap thinking (finish_reason=length, empty content); the cap rose to 8192 and token exhaustion now reports as its own message (see photo-import note) |
 
 ### Execution note (resolved 2026-12-20)
 
@@ -1198,6 +1199,13 @@ puzzle to be loaded."*
   Browsers that cannot decode the file (Chrome + HEIC) get a readable
   status message instead of a 400. Decode/encode steps are injectable for
   tests (happy-dom has no canvas 2d); suite 232/232.
+- **Token-cap fix (same day):** the next failure was "vision server
+  returned no transcription" — the oMLX log showed `finish_reason=length`
+  at `max_tokens=1024`: the model reasons before answering, and on real
+  photos the reasoning ate the whole budget, leaving `content` empty.
+  `MAX_TRANSCRIPTION_TOKENS` is now 8192, and an empty reply with
+  `finish_reason=length` reports "ran out of tokens" instead of a generic
+  miss. End-to-end re-verified against the card photo.
 
 ### Deviations from the original plan
 

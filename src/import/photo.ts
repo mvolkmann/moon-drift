@@ -26,6 +26,14 @@ export const VLM_ENDPOINT = '/api/omlx/v1/chat/completions';
 /** The vision model the local oMLX server serves. */
 export const VLM_MODEL = 'mlx-qwen4-4bit';
 
+/**
+ * Token cap for the transcription. The model reasons before answering, and
+ * a tight cap can spend the whole budget on reasoning, leaving an empty
+ * reply (finish_reason=length) — 1024 produced that on real photos, 8192
+ * leaves room for the JSON answer.
+ */
+export const MAX_TRANSCRIPTION_TOKENS = 8192;
+
 /** Token colour → rover id, mirroring the `ROVER_CAST` identity scheme. */
 export const COLOR_TO_ROVER_ID: Readonly<Record<string, number>> = {
   red: 0,
@@ -127,7 +135,7 @@ export function puzzleFromTokens(
 }
 
 interface ChatPayload {
-  choices?: { message?: { content?: unknown } }[];
+  choices?: { message?: { content?: unknown }; finish_reason?: string }[];
 }
 
 /**
@@ -147,7 +155,7 @@ export async function importPhotoFromDataUrl(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: deps.model ?? VLM_MODEL,
-        max_tokens: 1024,
+        max_tokens: MAX_TRANSCRIPTION_TOKENS,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           {
@@ -174,9 +182,16 @@ export async function importPhotoFromDataUrl(
     };
   }
 
-  const content = (payload as ChatPayload).choices?.[0]?.message?.content;
+  const choice = (payload as ChatPayload).choices?.[0];
+  const content = choice?.message?.content;
   if (typeof content !== 'string') {
-    return { ok: false, message: 'vision server returned no transcription' };
+    return {
+      ok: false,
+      message:
+        choice?.finish_reason === 'length'
+          ? 'the vision model ran out of tokens before finishing the transcription — try again'
+          : 'vision server returned no transcription',
+    };
   }
   const parsed = extractJson(content);
   if (parsed === null) {
